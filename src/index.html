@@ -2387,6 +2387,77 @@
   }
 
 
+  /* =====================  CENTRAL DE ANÁLISE DO SISTEMA  ===================== */
+  .sxa-ov{position:fixed;inset:0;z-index:320;display:flex;align-items:center;justify-content:center;padding:22px;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--accent) 14%,rgba(5,7,10,.88)),rgba(5,7,10,.95) 70%);backdrop-filter:blur(10px);animation:sxaFade .25s ease both;}
+  .sxa-ov[hidden]{display:none;}
+  @keyframes sxaFade{from{opacity:0;}to{opacity:1;}}
+  .sxa-card{width:min(1120px,100%);height:min(900px,100%);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(var(--panel),var(--panel)),var(--bg);border:1px solid color-mix(in srgb,var(--accent) 28%,var(--border));border-radius:24px;box-shadow:0 40px 110px rgba(0,0,0,.65),0 0 0 1px color-mix(in srgb,var(--accent) 8%,transparent);animation:sxaPop .4s cubic-bezier(.2,.8,.2,1) both;}
+  @keyframes sxaPop{from{opacity:0;transform:translateY(18px) scale(.97);}to{opacity:1;transform:none;}}
+  .sxa-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 22px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,var(--panel)),var(--panel) 65%);}
+  .sxa-top b{display:block;font-size:16px;font-weight:800;color:var(--text);} .sxa-top span.s{display:block;font-size:12px;color:var(--muted);margin-top:2px;}
+  .sxa-top-r{display:flex;gap:8px;align-items:center;}
+  .sxa-btn{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:border-color .2s,color .2s,transform .2s;} .sxa-btn:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px);}
+  .sxa-x{width:34px;height:34px;padding:0;display:grid;place-items:center;font-size:18px;line-height:1;}
+  .sxa-body{flex:1;overflow:auto;padding:0 22px 26px;scroll-behavior:smooth;}
+  .sxa-load{min-height:100%;display:flex;align-items:center;justify-content:center;padding:10px 0;}
+  .sxa-nav{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;padding:12px 0;margin-bottom:6px;background:linear-gradient(var(--panel),var(--panel)),var(--bg);border-bottom:1px solid var(--border);}
+  .sxa-nav button{background:var(--card);border:1px solid var(--border);color:var(--muted);border-radius:99px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .2s;} .sxa-nav button:hover{color:var(--accent);border-color:var(--accent);transform:translateY(-1px);}
+  .sxa-sec{scroll-margin-top:66px;margin-top:16px;animation:sxaUp .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*110ms);}
+  @keyframes sxaUp{from{opacity:0;transform:translateY(22px);}to{opacity:1;transform:none;}}
+  .sxa-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 12px;} .sxa-h h3{margin:0;font-size:15px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:9px;} .sxa-h h3::before{content:"";width:4px;height:16px;border-radius:3px;background:linear-gradient(var(--accent),#a855f7);} .sxa-h small{font-size:11.5px;color:var(--muted);}
+  .sxa-hero{display:grid;grid-template-columns:auto 1fr;gap:22px 28px;padding:24px;border-radius:22px;position:relative;overflow:hidden;background:radial-gradient(circle at 10% 20%,color-mix(in srgb,var(--sc) 15%,transparent),transparent 55%),var(--card);border:1px solid color-mix(in srgb,var(--sc) 32%,var(--border));}
+  .sxa-hero::after{content:"";position:absolute;top:0;left:-40%;width:30%;height:100%;background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--sc) 12%,transparent),transparent);transform:skewX(-18deg);animation:sxaSweep 5s ease-in-out infinite 1.2s;pointer-events:none;}
+  @keyframes sxaSweep{0%{left:-40%;}55%,100%{left:140%;}}
+  .sxa-hero>*{position:relative;z-index:1;}
+  .sxa-ring{position:relative;width:170px;height:170px;grid-row:span 2;align-self:center;} .sxa-ring svg{width:170px;height:170px;transform:rotate(-90deg);}
+  .sxa-ring circle{fill:none;stroke-width:11;stroke-linecap:round;} .sxa-ring .t{stroke:color-mix(in srgb,var(--muted) 20%,transparent);} .sxa-ring .p{stroke:var(--sc);stroke-dasharray:408;stroke-dashoffset:408;transition:stroke-dashoffset 1.4s cubic-bezier(.3,.9,.2,1) .2s;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--sc) 60%,transparent));}
+  .sxa-ring svg{overflow:visible;} .sxa-ring-n{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;} .sxa-ring-n b{font-family:var(--mono);font-size:46px;font-weight:800;line-height:1;color:var(--text);} .sxa-ring-n span{font-size:12px;color:var(--muted);margin-top:4px;}
+  .sxa-verdict{display:inline-flex;align-items:center;gap:10px;font-size:24px;font-weight:800;color:var(--sc);} .sxa-verdict::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--sc);box-shadow:0 0 14px var(--sc);animation:sxaBeat 1.8s ease-in-out infinite;}
+  @keyframes sxaBeat{0%,100%{transform:scale(1);}50%{transform:scale(1.35);}}
+  .sxa-line{margin:6px 0 12px;font-size:13px;line-height:1.6;color:var(--muted);} .sxa-line b{color:var(--text);}
+  .sxa-kpis{display:flex;gap:10px;flex-wrap:wrap;} .sxa-kpi{min-width:92px;padding:9px 13px;border-radius:13px;background:color-mix(in srgb,var(--panel) 70%,transparent);border:1px solid var(--border);} .sxa-kpi small{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);} .sxa-kpi b{font-family:var(--mono);font-size:18px;color:var(--text);}
+  .sxa-areas{grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;}
+  .sxa-area{padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--panel) 65%,transparent);border:1px solid var(--border);transition:transform .25s,border-color .25s;} .sxa-area:hover{transform:translateY(-3px);border-color:var(--ac);}
+  .sxa-area-top{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;font-weight:700;color:var(--text);} .sxa-area-top b{font-family:var(--mono);color:var(--ac);} .sxa-area-top b em{font-style:normal;font-size:10px;color:var(--muted);}
+  .sxa-bar{height:6px;border-radius:99px;margin:8px 0 6px;background:color-mix(in srgb,var(--text) 9%,transparent);overflow:hidden;} .sxa-bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--ac);box-shadow:0 0 10px color-mix(in srgb,var(--ac) 60%,transparent);transition:width 1.1s cubic-bezier(.3,.9,.2,1) .25s;}
+  .sxa-area small{display:block;font-size:11px;line-height:1.45;color:var(--muted);}
+  .sxa-parts{align-items:start;display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;}
+  .sxa-part{position:relative;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--border);overflow:hidden;animation:sxaUp .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*70ms + 200ms);transition:transform .25s,border-color .25s,box-shadow .25s;}
+  .sxa-part::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(260px 130px at 0% 0%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%);}
+  .sxa-part:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 18px 38px -22px var(--accent);}
+  .sxa-part>*{position:relative;}
+  .sxa-part-h{display:flex;gap:12px;align-items:center;} .sxa-part-h small{display:block;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);} .sxa-part-h h4{margin:2px 0 0;font-size:14px;font-weight:800;color:var(--text);line-height:1.3;word-break:break-word;}
+  .sxa-pic{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--accent),#a855f7);box-shadow:0 8px 18px -8px var(--accent);} .sxa-pic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .sxa-specs{display:flex;flex-wrap:wrap;gap:6px 12px;margin:12px 0 8px;font-size:12px;color:var(--muted);} .sxa-specs span::before{content:"•";margin-right:6px;color:var(--accent);}
+  .sxa-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;} .sxa-chips em{font-style:normal;font-size:10.5px;font-weight:800;padding:4px 10px;border-radius:99px;background:var(--accent-dim);color:var(--accent);}
+  .sxa-chips em.t-entry{background:color-mix(in srgb,#f59e0b 16%,transparent);color:#f59e0b;} .sxa-chips em.t-mid{background:color-mix(in srgb,#3b82f6 16%,transparent);color:#60a5fa;} .sxa-chips em.t-high{background:color-mix(in srgb,#22c55e 16%,transparent);color:#22c55e;}
+  .sxa-notes{display:flex;flex-direction:column;gap:7px;margin-top:10px;}
+  .sxa-note{display:flex;gap:9px;padding:9px 11px;border-radius:11px;font-size:11.8px;line-height:1.5;color:var(--muted);background:color-mix(in srgb,var(--text) 4%,transparent);border-left:3px solid var(--nc,var(--accent));} .sxa-note b{color:var(--text);} .sxa-note strong.nt{display:block;color:var(--text);font-size:12px;margin-bottom:2px;}
+  .sxa-note.warn{--nc:#f59e0b;} .sxa-note.ok{--nc:#22c55e;} .sxa-note.info{--nc:#60a5fa;} .sxa-note.bad{--nc:#ef4444;}
+  .sxa-bal{margin-top:12px;} 
+  .sxa-regsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px;} .sxa-stat{padding:14px 16px;border-radius:15px;background:var(--card);border:1px solid var(--border);} .sxa-stat b{display:block;font-family:var(--mono);font-size:28px;line-height:1.1;color:var(--text);} .sxa-stat span{font-size:11.5px;color:var(--muted);} .sxa-stat.g b{color:#22c55e;} .sxa-stat.r b{color:#f87171;}
+  .sxa-stack{height:10px;border-radius:99px;overflow:hidden;display:flex;background:color-mix(in srgb,#ef4444 35%,transparent);margin-bottom:14px;} .sxa-stack i{display:block;width:0;background:linear-gradient(90deg,#16a34a,#22c55e);transition:width 1.3s cubic-bezier(.3,.9,.2,1) .3s;box-shadow:0 0 14px rgba(34,197,94,.5);}
+  .sxa-seg{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--border);margin-bottom:12px;} .sxa-seg button{border:0;background:transparent;color:var(--muted);font-family:inherit;font-size:12px;font-weight:700;padding:7px 14px;border-radius:9px;cursor:pointer;transition:all .2s;} .sxa-seg button.on{background:var(--accent-dim);color:var(--accent);}
+  .sxa-cat{margin-bottom:8px;border-radius:14px;background:var(--card);border:1px solid var(--border);overflow:hidden;transition:border-color .2s;} .sxa-cat[open]{border-color:color-mix(in srgb,var(--accent) 40%,var(--border));}
+  .sxa-cat summary{display:grid;grid-template-columns:150px 1fr auto;gap:14px;align-items:center;padding:13px 16px;cursor:pointer;list-style:none;font-size:13px;font-weight:700;color:var(--text);} .sxa-cat summary::-webkit-details-marker{display:none;}
+  .sxa-cat summary:hover{background:color-mix(in srgb,var(--accent) 5%,transparent);}
+  .sxa-catbar{height:7px;border-radius:99px;background:color-mix(in srgb,#ef4444 40%,transparent);overflow:hidden;} .sxa-catbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#16a34a,#22c55e);transition:width 1.1s cubic-bezier(.3,.9,.2,1) .3s;}
+  .sxa-catc{font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap;} .sxa-catc b.g{color:#22c55e;} .sxa-catc b.r{color:#f87171;}
+  .sxa-rgs{padding:4px 12px 12px;display:flex;flex-direction:column;gap:6px;}
+  .sxa-regs[data-f="done"] .sxa-rg.pending,.sxa-regs[data-f="pending"] .sxa-rg.done{display:none;}
+  .sxa-rg{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:10px 12px;border-radius:11px;background:color-mix(in srgb,var(--text) 3.5%,transparent);} .sxa-rg .t{margin:0;font-size:12.6px;font-weight:700;color:var(--text);} .sxa-rg .d{margin:2px 0 0;font-size:11.5px;line-height:1.45;color:var(--muted);} .sxa-rg .n{margin:4px 0 0;font-family:var(--mono);font-size:10.8px;color:#fbbf24;word-break:break-word;}
+  .sxa-dot{width:10px;height:10px;margin-top:4px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px #22c55e;} .sxa-rg.pending .sxa-dot{background:#ef4444;box-shadow:0 0 10px #ef4444;}
+  .sxa-badge{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:99px;white-space:nowrap;} .sxa-badge.done{background:color-mix(in srgb,#22c55e 16%,transparent);color:#22c55e;} .sxa-badge.pending{background:color-mix(in srgb,#ef4444 16%,transparent);color:#f87171;} .sxa-badge.warn{background:color-mix(in srgb,#f59e0b 16%,transparent);color:#fbbf24;} .sxa-badge.ok{background:color-mix(in srgb,#22c55e 16%,transparent);color:#22c55e;} .sxa-badge.bad{background:color-mix(in srgb,#ef4444 16%,transparent);color:#f87171;}
+  .sxa-two{display:grid;grid-template-columns:3fr 2fr;gap:12px;} @media(max-width:860px){.sxa-two{grid-template-columns:1fr;}.sxa-hero{grid-template-columns:1fr;}.sxa-ring{grid-row:auto;margin:0 auto;}.sxa-cat summary{grid-template-columns:1fr;gap:8px;}}
+  .sxa-box{padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--border);} .sxa-box h4{margin:0 0 12px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);}
+  .sxa-proc{display:grid;grid-template-columns:minmax(0,1.3fr) 1.6fr auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--border);font-size:12.5px;} .sxa-proc:first-of-type{border-top:0;} .sxa-proc b{display:block;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .sxa-proc small{color:var(--muted);font-size:10.8px;} .sxa-proc .v{font-family:var(--mono);font-size:11.5px;color:var(--text);text-align:right;white-space:nowrap;}
+  .sxa-pbar{height:6px;border-radius:99px;background:color-mix(in srgb,var(--text) 9%,transparent);overflow:hidden;} .sxa-pbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),#a855f7);transition:width 1s cubic-bezier(.3,.9,.2,1) .3s;}
+  .sxa-pills{display:flex;flex-wrap:wrap;gap:7px;} .sxa-pills i{font-style:normal;font-size:11.5px;font-weight:700;padding:6px 12px;border-radius:99px;background:color-mix(in srgb,#f59e0b 13%,transparent);color:#fbbf24;border:1px solid color-mix(in srgb,#f59e0b 30%,transparent);}
+  .sxa-health{display:flex;flex-direction:column;gap:7px;} .sxa-hi{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:11px 14px;border-radius:13px;background:var(--card);border:1px solid var(--border);} .sxa-hi i{width:10px;height:10px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px #22c55e;} .sxa-hi.warn i{background:#f59e0b;box-shadow:0 0 10px #f59e0b;} .sxa-hi.bad i{background:#ef4444;box-shadow:0 0 10px #ef4444;} .sxa-hi b{display:block;font-size:12.8px;color:var(--text);} .sxa-hi span{font-size:11.6px;color:var(--muted);}
+  .sxa-foot{margin:22px 0 0;text-align:center;font-size:11.5px;color:var(--muted);}
+  .sxa-empty{padding:18px;border-radius:14px;border:1px dashed var(--border);color:var(--muted);font-size:12.5px;text-align:center;}
+  @media (prefers-reduced-motion:reduce){.sxa-card,.sxa-sec,.sxa-part,.sxa-hero::after,.sxa-verdict::before{animation:none!important;}.sxa-sec,.sxa-part{opacity:1;}}
+
   /* ===== Analisar Sistema: radar de carregamento ===== */
   .dgl{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 10px;}
   .dgl .fx-hud{--c:var(--dg-ac,var(--accent));--c2:color-mix(in srgb,var(--dg-ac,var(--accent)) 70%,#fff);}
@@ -9894,6 +9965,263 @@ async function runGameAnalysis(game){
     updateScore: false,
   });
 }
+// ===================== CENTRAL DE ANÁLISE DO SISTEMA =====================
+// Só LÊ o PC: peças, carga real, registro (ativado / não ativado) e saúde. Nada é aplicado aqui.
+const SXA = { running:false, data:null };
+const SXA_ICON = {
+  cpu:'<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
+  gpu:'<rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="8" cy="12" r="2.6"/><path d="M14 10h5M14 14h5"/>',
+  ram:'<rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M6 8v8M10 8v8M14 8v8M18 8v8M6 16v3M10 16v3M14 16v3M18 16v3"/>',
+  disk:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  screen:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  win:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>'
+};
+const SXA_TIER = { entry:'Entrada', mid:'Intermediário', high:'Alto desempenho' };
+const SXA_HIDE_DIAG = ['Tempo ligado','Antivírus','Plano de energia','Reinício pendente','Programas na inicialização'];
+const sxaYears = y => { if(!y) return ''; const a = new Date().getFullYear() - y; return a <= 0 ? 'lançamento recente' : `de ~${y} (${a} ano${a > 1 ? 's' : ''})`; };
+function sxaCpuMeta(name){
+  const n = String(name || '').toLowerCase(), ci = ppCpuInfo(name);
+  const IG = {6:2015,7:2017,8:2017,9:2018,10:2020,11:2021,12:2021,13:2022,14:2023}, RY = {1:2017,2:2018,3:2019,4:2021,5:2020,6:2022,7:2022,8:2024,9:2024};
+  let fam = '', year = null, m;
+  if((m = n.match(/core\s*(?:\(tm\)\s*)?ultra\s*([3579])\s*(\d{3})/))){ fam = `Core Ultra ${m[1]}`; year = m[2][0] === '1' ? 2023 : 2024; }
+  else if((m = n.match(/i([3579])[-\s](\d{4,5})/))){ const num = m[2], gen = num.length === 5 ? parseInt(num.slice(0,2), 10) : parseInt(num[0], 10); fam = `Core i${m[1]} · ${gen}ª geração`; year = IG[gen] || null; }
+  else if((m = n.match(/ryzen\s*([3579])\s*(\d{4})/))){ const s = parseInt(m[2][0], 10); fam = `Ryzen ${m[1]} · série ${s}000`; year = RY[s] || null; }
+  return { tier: ci.known ? ci.tier : null, fam, year };
+}
+function sxaGpuMeta(name){
+  const n = String(name || '').toLowerCase(), gi = ppGpuInfo(name);
+  let fam = '', year = null, m;
+  if((m = n.match(/\b(rtx|gtx)\s*(\d{3,4})/))){
+    const s = Math.floor(parseInt(m[2], 10) / 100);
+    if(m[1] === 'rtx'){ fam = `GeForce RTX série ${s}`; year = {20:2018,30:2020,40:2022,50:2025}[s] || null; }
+    else { fam = `GeForce GTX série ${s}`; year = {9:2014,10:2016,16:2019}[s] || null; }
+  } else if((m = n.match(/\brx\s*(\d{3,4})/))){
+    const num = parseInt(m[1], 10);
+    if(m[1].length === 4){ const s = Math.floor(num / 1000); fam = `Radeon RX série ${s}000`; year = {5:2019,6:2020,7:2022,9:2025}[s] || null; }
+    else { fam = `Radeon RX ${num}`; year = num >= 500 ? 2017 : 2016; }
+  } else if(/\barc\b/.test(n)){ fam = 'Intel Arc'; year = /\bb\d{3}/.test(n) ? 2024 : 2022; }
+  else if(gi.integrated){ fam = 'Vídeo integrado'; }
+  return { tier: gi.integrated ? null : gi.tier, integrated: gi.integrated, vendor: gi.vendor, fam, year };
+}
+function sxaNoteKey(t){
+  if(/energia|bateria|notebook|Windows 10/i.test(t)) return null;
+  if(/gargalo|CPU e GPU|Processador muito/i.test(t)) return 'bal';
+  if(/60 Hz/.test(t)) return 'screen';
+  if(/vídeo|VRAM/i.test(t)) return 'gpu';
+  if(/mem[óo]ria|pente|\bRAM\b/i.test(t)) return 'ram';
+  if(/disco|SSD|\bHD\b|espaço|USB/i.test(t)) return 'disk';
+  if(/BIOS|Modo de Jogo|Agendamento de GPU/i.test(t)) return 'win';
+  return null;
+}
+function sxaParts(H, an){
+  const parts = [], f = v => String(v).replace('.', ','), chipsOf = (tier, fam, yr) => [tier ? { t:SXA_TIER[tier], c:'t-' + tier } : null, fam ? { t:fam } : null, yr ? { t:yr } : null].filter(Boolean);
+  const cpu = H.cpu || {};
+  if(cpu.Name){
+    const mt = sxaCpuMeta(cpu.Name), ghz = cpu.MaxClockSpeed ? f((cpu.MaxClockSpeed / 1000).toFixed(2)) : null;
+    parts.push({ k:'cpu', icon:'cpu', label:'Processador', name:ppCleanCpu(cpu.Name) || cpu.Name,
+      specs:[cpu.NumberOfCores ? `${cpu.NumberOfCores} núcleos / ${cpu.NumberOfLogicalProcessors || cpu.NumberOfCores} threads` : null, ghz ? `até ${ghz} GHz` : null, cpu.SocketDesignation ? `soquete ${cpu.SocketDesignation}` : null].filter(Boolean),
+      chips:chipsOf(mt.tier, mt.fam, sxaYears(mt.year)), notes:[] });
+  }
+  const gpus = ppArr(H.gpus).filter(g => g && g.Name && !/basic|remote|virtual|meta|parsec|indirect|displaylink|mirage/i.test(g.Name))
+    .map(g => ({ g, m:sxaGpuMeta(g.Name) })).sort((a, b) => (a.m.integrated ? 1 : 0) - (b.m.integrated ? 1 : 0)).slice(0, 2);
+  gpus.forEach(({ g, m }, i) => {
+    const mo = g.DriverDate ? ppMonths(g.DriverDate) : null;
+    parts.push({ k:i === 0 ? 'gpu' : 'gpu2', icon:'gpu', label:i === 0 ? 'Placa de vídeo' : 'Vídeo secundário', name:g.Name,
+      specs:[g.VramGB ? `${f(g.VramGB)} GB de VRAM` : null, g.DriverVersion ? `driver ${g.DriverVersion}` : null, g.DriverDate && mo !== null ? `driver de ${ppFmtDate(g.DriverDate)}` : null].filter(Boolean),
+      chips:chipsOf(m.integrated ? null : m.tier, m.integrated ? 'Vídeo integrado' : m.fam, sxaYears(m.year)), notes:[] });
+  });
+  const g0 = gpus[0] && gpus[0].g;
+  if(g0 && g0.CurrentHorizontalResolution && g0.CurrentVerticalResolution){
+    const hz = Number(g0.CurrentRefreshRate) || 0;
+    parts.push({ k:'screen', icon:'screen', label:'Tela', name:`${g0.CurrentHorizontalResolution} x ${g0.CurrentVerticalResolution}${hz ? ` @ ${hz} Hz` : ''}`, specs:['resolução e taxa de atualização em uso agora'], chips:[], notes:[] });
+  }
+  const mods = ppArr(H.ram && H.ram.modules), slots = Number(H.ram && H.ram.slots) || 0;
+  if(mods.length){
+    const total = mods.reduce((a, x) => a + (Number(x.GB) || 0), 0), ddr = PP_DDR[Number(mods[0].SMBIOSMemoryType)] || '';
+    const rated = Math.max(0, ...mods.map(x => Number(x.Speed) || 0)), confs = mods.map(x => Number(x.ConfiguredClockSpeed) || 0).filter(x => x > 0), conf = confs.length ? Math.min(...confs) : 0;
+    const same = new Set(mods.map(x => x.GB)).size === 1;
+    parts.push({ k:'ram', icon:'ram', label:'Memória RAM', name:`${total} GB ${ddr}`.trim(),
+      specs:[`${mods.length} pente${mods.length > 1 ? 's' : ''}${slots ? ' em ' + slots + ' slots' : ''}`, conf ? `${conf} MT/s em uso` : null, rated && rated !== conf ? `pentes de ${rated} MT/s` : null].filter(Boolean),
+      chips:chipsOf(null, mods.length >= 2 && same ? 'Provável dual channel' : mods.length === 1 ? 'Single channel' : null, null), notes:[] });
+  }
+  const disks = ppArr(H.disks), sys = disks.find(x => x.IsSystem === true) || disks[0], c = H.cDrive || {};
+  disks.slice(0, 3).sort((a, b) => (b === sys) - (a === sys)).forEach((d, i) => {
+    const media = String(d.MediaType || ''), bus = String(d.BusType || ''), nv = /nvme/i.test(bus), ssd = /ssd/i.test(media) || nv, hdd = /hdd/i.test(media) && !nv;
+    const kind = nv ? 'SSD NVMe' : ssd ? 'SSD' : hdd ? 'HD mecânico' : 'Disco';
+    parts.push({ k:d === sys ? 'disk' : 'disk' + (i + 1), icon:'disk', label:d === sys ? 'Disco do Windows' : 'Disco', name:d.FriendlyName || 'Disco',
+      specs:[d.SizeGB ? d.SizeGB + ' GB' : null, bus && !nv ? bus : null, d === sys && c.SizeGB && c.FreeGB !== undefined ? `${f(c.FreeGB)} GB livres no C:` : null, d.HealthStatus ? `saúde: ${d.HealthStatus}` : null].filter(Boolean),
+      chips:chipsOf(null, kind, null), notes:[] });
+  });
+  const os = H.os || {}, board = H.board || {}, bios = H.bios || {}, build = Number(os.BuildNumber) || 0;
+  parts.push({ k:'win', icon:'win', label:'Sistema e placa-mãe', name:(os.Caption || 'Windows').replace(/^Microsoft\s+/i, ''),
+    specs:[build ? 'compilação ' + build : null, [board.Manufacturer, board.Product].filter(Boolean).join(' ') || null, bios.Date ? `BIOS de ${ppFmtDate(bios.Date)}` : null].filter(Boolean), chips:[], notes:[] });
+  let bal = null;
+  ppArr(an && an.checks).forEach(ck => {
+    const key = sxaNoteKey(ck.t); if(!key) return;
+    if(key === 'bal'){ bal = ck; return; }
+    const p = parts.find(x => x.k === key); if(p) p.notes.push(ck);
+  });
+  return { parts, bal };
+}
+async function sxaAudit(inv, H){
+  const rows = [];
+  catIds.forEach(cid => { if(cid === 'power') return; (DATA[cid].items || []).forEach(it => { if(it.cmd){ const parsed = audParse(it.cmd); parsed.checks = parsed.checks.filter(c => c.kind === 'reg'); if(parsed.checks.length) rows.push({ it, catId:cid, parsed }); } }); });
+  const regE = new Map();
+  rows.forEach(r => r.parsed.checks.forEach(c => { c.id = (c.key + '|' + c.name).toLowerCase(); regE.set(c.id, { id:c.id, key:c.key, name:c.name }); }));
+  if(!regE.size) return { cats:[], verified:0, done:0, pending:0, unknown:0 };
+  const res = await inv('audit_registry', { entries:[...regE.values()] });
+  const regMap = new Map(ppArr(res).map(r => [r.id, r])), noPc = new Map();
+  let facts = null; try{ facts = H ? ppAnalyze(H).facts : null; }catch(e){}
+  const want = { gpu:facts && facts.gpu && facts.gpu.vendor !== 'other' ? facts.gpu.vendor : null, cpu:facts && facts.cpu && facts.cpu.vendor !== 'other' ? facts.cpu.vendor : null, storage:facts && facts.storage ? (facts.storage === 'hdd' ? 'hd' : 'ssd') : null };
+  const byCat = new Map(); let unknown = 0;
+  rows.forEach(r => {
+    const vendorOk = !r.it.vendor || !(r.catId in want) || !want[r.catId] || want[r.catId] === r.it.vendor;
+    if(!vendorOk) return;
+    const ev = audEval(r.parsed, regMap, noPc);
+    if(ev.status === 'unknown'){ unknown++; return; }
+    const cnt = new Map(); ev.fails.forEach(x => cnt.set(x, (cnt.get(x) || 0) + 1));
+    const now = [...cnt.entries()].map(([t, n]) => n > 1 ? `${t} (em ${n} chaves)` : t);
+    if(!byCat.has(r.catId)) byCat.set(r.catId, []);
+    byCat.get(r.catId).push({ id:r.it.id, title:r.it.title, desc:r.it.desc || '', status:ev.status === 'done' ? 'done' : 'pending', now:now.slice(0, 2).join(' · ') + (now.length > 2 ? ` · +${now.length - 2}` : ''), partial:r.parsed.other > 0 || r.parsed.skipped > 0 });
+  });
+  const cats = [...byCat.entries()].map(([cid, items]) => ({ id:cid, label:DATA[cid].label, items:items.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1)), done:items.filter(x => x.status === 'done').length, pending:items.filter(x => x.status === 'pending').length }));
+  const done = cats.reduce((a, c) => a + c.done, 0), pending = cats.reduce((a, c) => a + c.pending, 0);
+  return { cats, verified:done + pending, done, pending, unknown };
+}
+function sxaBuild(H, P, reg, diag){
+  if(!H && !P) return null;
+  const oldPP = PP.data, oldPF = PERF.data;
+  let A = null;
+  try{ PP.data = H || {}; PERF.data = P || null; A = perfAreas(); }catch(e){ A = null; }
+  finally{ PP.data = oldPP; PERF.data = oldPF; }
+  const clamp = x => Math.max(0, Math.min(100, Math.round(x)));
+  let areas = [];
+  if(A){
+    areas = A.list.filter(x => x.id !== 'power').map(x => ({ ...x }));
+    const st = areas.find(x => x.id === 'start');
+    if(st){ const su = A.startup.length, sd = A.startupDisp.length; st.label = 'Inicialização'; st.score = clamp(100 - Math.max(0, su - 6) * 4 - Math.min(24, sd * 6)); st.why = `${su} programa${su === 1 ? '' : 's'} abrem com o Windows${sd ? ` · ${sd} dispensáve${sd > 1 ? 'is' : 'l'}` : ''}`; }
+  }
+  if(reg && reg.verified > 0) areas.push({ id:'reg', label:'Ajustes do Windows', w:15, score:clamp(reg.done / reg.verified * 100), why:`${reg.done} de ${reg.verified} ajustes de desempenho já estão ativados` });
+  const dChecks = diag && Array.isArray(diag.checks) ? diag.checks.filter(c => !SXA_HIDE_DIAG.includes(c.label)) : [];
+  if(dChecks.length){ const bad = dChecks.filter(c => c.status === 'bad').length, warn = dChecks.filter(c => c.status === 'warn').length; areas.push({ id:'health', label:'Saúde e drivers', w:10, score:clamp(100 - bad * 25 - warn * 10), why:bad || warn ? `${bad + warn} ponto${bad + warn > 1 ? 's' : ''} pedindo atenção` : 'Drivers, discos e erros do sistema em dia' }); }
+  const sumW = areas.reduce((a, x) => a + x.w, 0), overall = sumW ? Math.round(areas.reduce((a, x) => a + x.score * x.w, 0) / sumW) : null;
+  let an = null; try{ an = H ? ppAnalyze(H) : null; }catch(e){ an = null; }
+  const pb = H ? sxaParts(H, an) : { parts:[], bal:null };
+  return { H, P, A, areas, overall, reg, dChecks, parts:pb.parts, bal:pb.bal, ts:new Date() };
+}
+function sxaLoadHTML(steps){
+  return `<div class="sxa-load"><div class="dgl"><div class="fx-hud rd"><div class="rd-stage">${rdRadarInner()}</div></div>
+    <div style="font-size:13px;color:var(--muted);margin:2px 0 8px;text-align:center">Lendo o seu PC de verdade. Nada é alterado.</div>
+    <div class="dgl-steps">${steps.map(t => `<div class="dgl-step"><i></i><span>${ppEsc(t)}</span></div>`).join('')}</div>
+    <div class="dgl-bar"><b></b></div></div></div>`;
+}
+function sxaLoadCtl(root, n){
+  const rows = [...root.querySelectorAll('.dgl-step')], blips = [...root.querySelectorAll('.rd-blip')], bar = root.querySelector('.dgl-bar b'), t0 = []; let done = 0;
+  return {
+    start(i){ t0[i] = Date.now(); if(rows[i]) rows[i].classList.add('act'); },
+    async done(i){
+      const wait = Math.max(0, 650 - (Date.now() - (t0[i] || 0))); if(wait) await new Promise(r => setTimeout(r, wait));
+      if(rows[i]){ rows[i].classList.remove('act'); rows[i].classList.add('ok'); }
+      [blips[i], blips[(i + 5) % blips.length]].forEach(b => { if(b) b.classList.add('on'); });
+      done++; if(bar) bar.style.width = (done / n * 100) + '%';
+    }
+  };
+}
+function sxaEnsure(){
+  let ov = document.getElementById('sxaOv'); if(ov) return ov;
+  ov = document.createElement('div'); ov.className = 'sxa-ov'; ov.id = 'sxaOv'; ov.hidden = true;
+  ov.innerHTML = `<div class="sxa-card"><div class="sxa-top"><div><b>Análise do Sistema</b><span class="s" id="sxaSub"></span></div><div class="sxa-top-r"><button class="sxa-btn" id="sxaAgain" hidden>Analisar de novo</button><button class="sxa-btn sxa-x" id="sxaClose" aria-label="Fechar">×</button></div></div><div class="sxa-body" id="sxaBody"></div></div>`;
+  document.body.appendChild(ov);
+  const close = () => { ov.hidden = true; };
+  ov.querySelector('#sxaClose').onclick = close;
+  ov.addEventListener('mousedown', e => { if(e.target === ov) close(); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !ov.hidden) close(); });
+  ov.querySelector('#sxaAgain').onclick = () => sxaRun();
+  return ov;
+}
+function sxaAnimate(el){
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.querySelectorAll('[data-w]').forEach(b => { b.style.width = b.dataset.w + '%'; });
+    const ring = el.querySelector('#sxaRingP'); if(ring) ring.style.strokeDashoffset = 408 * (1 - (+ring.dataset.v) / 100);
+  }));
+  el.querySelectorAll('[data-count]').forEach(n => {
+    const to = +n.dataset.count, t0 = performance.now();
+    (function step(t){ const k = Math.min(1, (t - t0) / 1200), e = 1 - Math.pow(1 - k, 3); n.textContent = String(Math.round(to * e)); if(k < 1) requestAnimationFrame(step); })(t0);
+  });
+}
+function sxaNoteHTML(n){ return `<div class="sxa-note ${ppEsc(n.s)}"><div><strong class="nt">${ppEsc(n.t)}</strong>${n.d || ''}</div></div>`; }
+function sxaRender(d){
+  const body = document.getElementById('sxaBody'); if(!body) return;
+  const col = x => ppVerdict(x).c, v = d.overall !== null ? ppVerdict(d.overall) : { t:'Sem nota', c:'var(--accent)' };
+  const loss = d.areas.map(x => ({ ...x, loss:(100 - x.score) * x.w })).sort((a, b) => b.loss - a.loss).filter(x => x.score < 85);
+  const frase = !d.areas.length ? 'Não consegui medir o desempenho agora, mas as peças e os ajustes estão abaixo.'
+    : loss.length ? `O que mais está pesando: <b>${ppEsc(loss[0].label)}</b> (${loss[0].score}/100)${loss[1] ? ` e <b>${ppEsc(loss[1].label)}</b> (${loss[1].score}/100)` : ''}.`
+    : 'Seu PC está redondo: nada pesando de forma relevante agora.';
+  const P = d.P || {}, A = d.A, kp = [];
+  if(P.cpuAvg != null) kp.push(['CPU média', Math.round(P.cpuAvg) + '%']);
+  if(P.ramTotalMB) kp.push(['RAM em uso', Math.round((P.ramTotalMB - P.ramFreeMB) / P.ramTotalMB * 100) + '%']);
+  if(P.diskBusy != null) kp.push(['Disco ocupado', Math.round(P.diskBusy) + '%']);
+  if(P.procTotal) kp.push(['Processos', String(P.procTotal)]);
+  const hero = `<section class="sxa-sec sxa-hero" id="sxa-s0" style="--i:0;--sc:${v.c}">
+    <div class="sxa-ring"><svg viewBox="0 0 156 156" style="width:170px;height:170px"><circle class="t" cx="78" cy="78" r="65"/><circle class="p" id="sxaRingP" data-v="${d.overall || 0}" cx="78" cy="78" r="65"/></svg><div class="sxa-ring-n"><b data-count="${d.overall || 0}">0</b><span>${d.overall !== null ? '/100' : ''}</span></div></div>
+    <div><div class="sxa-verdict">${ppEsc(v.t)}</div><p class="sxa-line">${frase}</p><div class="sxa-kpis">${kp.map(k => `<div class="sxa-kpi"><small>${k[0]}</small><b>${k[1]}</b></div>`).join('')}</div></div>
+    <div class="sxa-areas">${d.areas.map(x => `<div class="sxa-area" style="--ac:${col(x.score)}"><div class="sxa-area-top"><span>${ppEsc(x.label)}</span><b><i style="font-style:normal" data-count="${x.score}">0</i><em>/100</em></b></div><div class="sxa-bar"><i data-w="${x.score}"></i></div><small>${ppEsc(x.why)}</small></div>`).join('')}</div></section>`;
+  const parts = d.parts.length ? `<section class="sxa-sec" id="sxa-s1" style="--i:1"><div class="sxa-h"><h3>Suas peças</h3><small>identificadas no seu PC agora, com a classe e a idade de cada uma</small></div>
+    <div class="sxa-parts">${d.parts.map((p, i) => `<article class="sxa-part" style="--i:${i}"><div class="sxa-part-h"><span class="sxa-pic"><svg viewBox="0 0 24 24">${SXA_ICON[p.icon] || SXA_ICON.cpu}</svg></span><div><small>${ppEsc(p.label)}</small><h4>${ppEsc(p.name)}</h4></div></div>
+      ${p.specs.length ? `<div class="sxa-specs">${p.specs.map(s => `<span>${ppEsc(s)}</span>`).join('')}</div>` : ''}
+      ${p.chips.length ? `<div class="sxa-chips">${p.chips.map(c => `<em class="${c.c || ''}">${ppEsc(c.t)}</em>`).join('')}</div>` : ''}
+      ${p.notes.length ? `<div class="sxa-notes">${p.notes.map(sxaNoteHTML).join('')}</div>` : ''}</article>`).join('')}</div>
+    ${d.bal ? `<div class="sxa-notes sxa-bal">${sxaNoteHTML(d.bal)}</div>` : ''}</section>` : '';
+  const R = d.reg;
+  const reg = `<section class="sxa-sec" id="sxa-s2" style="--i:2"><div class="sxa-h"><h3>Ajustes do Windows no registro</h3><small>lido direto do registro, sem alterar nada</small></div>${R && R.verified ? `
+    <div class="sxa-regsum"><div class="sxa-stat"><b data-count="${R.verified}">0</b><span>ajustes verificados no seu PC</span></div><div class="sxa-stat g"><b data-count="${R.done}">0</b><span>ativados</span></div><div class="sxa-stat r"><b data-count="${R.pending}">0</b><span>não ativados</span></div></div>
+    <div class="sxa-stack"><i data-w="${Math.round(R.done / R.verified * 100)}"></i></div>
+    <div class="sxa-seg" id="sxaSeg"><button class="on" data-f="all">Todos</button><button data-f="done">Ativados</button><button data-f="pending">Não ativados</button></div>
+    <div class="sxa-regs" id="sxaRegs" data-f="all">${R.cats.map((c, ci) => `<details class="sxa-cat" ${ci === 0 ? 'open' : ''}><summary><span>${ppEsc(c.label)}</span><span class="sxa-catbar"><i data-w="${Math.round(c.done / (c.done + c.pending) * 100)}"></i></span><span class="sxa-catc"><b class="g">${c.done}</b> ativados · <b class="r">${c.pending}</b> não ativados</span></summary>
+      <div class="sxa-rgs">${c.items.map(x => `<div class="sxa-rg ${x.status}"><i class="sxa-dot"></i><div><p class="t">${ppEsc(x.title)}</p>${x.desc ? `<p class="d">${ppEsc(x.desc)}</p>` : ''}${x.status === 'pending' && x.now ? `<p class="n">hoje → ideal: ${ppEsc(x.now)}</p>` : ''}</div><span class="sxa-badge ${x.status}">${x.status === 'done' ? 'Ativado' : 'Não ativado'}</span></div>`).join('')}</div></details>`).join('')}</div>
+    ${R.unknown ? `<p class="sxa-foot" style="text-align:left">Mais ${R.unknown} ajuste${R.unknown > 1 ? 's' : ''} não dá${R.unknown > 1 ? 'm' : ''} pra verificar pelo registro (dependem de comando ou arquivo).</p>` : ''}` : '<div class="sxa-empty">Não consegui ler o registro agora.</div>'}</section>`;
+  let load = '';
+  if(A){
+    const rows = A.procs.filter(x => !['core', 'shared'].includes(x.c.kind)).sort((a, b) => b.ramMB - a.ramMB).slice(0, 8), mx = Math.max(1, ...rows.map(x => x.ramMB));
+    const sd = [...new Set(A.startupDisp.map(x => x.c.label || x.Name))];
+    load = `<section class="sxa-sec" id="sxa-s3" style="--i:3"><div class="sxa-h"><h3>O que está pesando agora</h3><small>medido em tempo real, só leitura</small></div><div class="sxa-two">
+      <div class="sxa-box"><h4>Programas que mais usam memória</h4>${rows.length ? rows.map(x => { const k = PERF_KIND[x.c.kind] || ['Outro', 0]; return `<div class="sxa-proc"><div><b>${ppEsc(x.c.label || x.name)}</b><small>${ppEsc(k[0])}${k[1] > 0 ? ' · dispensável' : ''} · ${x.count} processo${x.count > 1 ? 's' : ''}</small></div><div class="sxa-pbar"><i data-w="${Math.round(x.ramMB / mx * 100)}"></i></div><div class="v">${ppEsc(perfMB(x.ramMB))} · ${String(x.cpu.toFixed(1)).replace('.', ',')}%</div></div>`; }).join('') : '<div class="sxa-empty">Nenhum programa relevante.</div>'}</div>
+      <div class="sxa-box"><h4>Abrem junto com o Windows</h4><p style="margin:0 0 12px;font-size:12.5px;color:var(--muted)"><b style="color:var(--text);font-size:22px;font-family:var(--mono)">${A.startup.length}</b> programa${A.startup.length === 1 ? '' : 's'} na inicialização${sd.length ? `, ${sd.length} dispensáve${sd.length > 1 ? 'is' : 'l'}:` : '.'}</p>${sd.length ? `<div class="sxa-pills">${sd.slice(0, 14).map(n => `<i>${ppEsc(n)}</i>`).join('')}</div>` : ''}</div></div></section>`;
+  }
+  const health = d.dChecks.length ? `<section class="sxa-sec" id="sxa-s4" style="--i:4"><div class="sxa-h"><h3>Saúde e estabilidade</h3><small>drivers, erros e discos</small></div><div class="sxa-health">${d.dChecks.slice().sort((a, b) => ({ bad:0, warn:1, ok:2 }[a.status] - { bad:0, warn:1, ok:2 }[b.status])).map(c => { const parts = String(c.detail ?? '').split('||'); return `<div class="sxa-hi ${ppEsc(c.status)}"><i></i><div><b>${ppEsc(c.label)}</b><span>${ppEsc(parts[0])}${parts.length > 1 ? ' — ' + ppEsc(parts.slice(1, 7).join(', ')) : ''}</span></div><span class="sxa-badge ${ppEsc(c.status)}">${{ ok:'OK', warn:'Atenção', bad:'Crítico' }[c.status] || ''}</span></div>`; }).join('')}</div></section>` : '';
+  const nav = [['sxa-s0', 'Resumo'], d.parts.length ? ['sxa-s1', 'Peças'] : null, ['sxa-s2', 'Registro'], A ? ['sxa-s3', 'Carga'] : null, d.dChecks.length ? ['sxa-s4', 'Saúde'] : null].filter(Boolean);
+  body.innerHTML = `<div class="sxa-nav">${nav.map(n => `<button data-go="${n[0]}">${n[1]}</button>`).join('')}</div>${hero}${parts}${reg}${load}${health}<p class="sxa-foot">Análise concluída às ${d.ts.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}. Isso só leu o seu PC, nada foi alterado.</p>`;
+  body.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { const t = body.querySelector('#' + b.dataset.go); if(t) t.scrollIntoView({ behavior:'smooth', block:'start' }); }; });
+  const seg = body.querySelector('#sxaSeg'), regs = body.querySelector('#sxaRegs');
+  if(seg && regs) seg.querySelectorAll('button').forEach(b => { b.onclick = () => { seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); regs.dataset.f = b.dataset.f; }; });
+  body.scrollTop = 0;
+  sxaAnimate(body);
+}
+async function sxaRun(){
+  if(SXA.running) return;
+  SXA.running = true;
+  const ov = sxaEnsure(), body = ov.querySelector('#sxaBody'), again = ov.querySelector('#sxaAgain'), sub = ov.querySelector('#sxaSub');
+  ov.hidden = false; again.hidden = true; sub.textContent = 'Lendo peças, carga, registro e drivers';
+  const steps = ['Identificando as peças (CPU, GPU, RAM, discos)', 'Medindo a carga real do PC (uns 3 s)', 'Auditando o registro do Windows', 'Checando drivers, erros e saúde dos discos', 'Montando a sua análise'];
+  body.innerHTML = sxaLoadHTML(steps);
+  try{
+    if(!window.__TAURI__){ body.innerHTML = '<div class="sxa-load"><div class="sxa-empty">A análise roda comandos reais do Windows e só funciona no app instalado.</div></div>'; sub.textContent = 'Disponível só no app instalado'; return; }
+    const inv = window.__TAURI__.core.invoke, L = sxaLoadCtl(body, steps.length);
+    let H = null, P = null;
+    L.start(0); try{ H = await inv('profile_scan'); }catch(e){} await L.done(0);
+    L.start(1); try{ P = await inv('perf_scan'); }catch(e){} await L.done(1);
+    L.start(2); L.start(3);
+    const [reg, diag] = await Promise.all([ sxaAudit(inv, H).catch(() => null), inv('run_diagnostics').catch(() => null) ]);
+    await Promise.all([L.done(2), L.done(3)]);
+    L.start(4); const data = sxaBuild(H, P, reg, diag); await L.done(4);
+    if(!data){ body.innerHTML = '<div class="sxa-load"><div class="sxa-empty">Não consegui ler o hardware nem a carga do PC agora. Tente de novo.</div></div>'; sub.textContent = 'Não foi possível analisar'; again.hidden = false; return; }
+    SXA.data = data; sub.textContent = 'Resultado da leitura do seu PC'; again.hidden = false;
+    sxaRender(data);
+  }catch(err){
+    body.innerHTML = `<div class="sxa-load"><div class="sxa-empty">Não foi possível analisar: ${ppEsc(String(err))}</div></div>`; sub.textContent = 'Erro na análise'; again.hidden = false;
+  }finally{ SXA.running = false; }
+}
+
 document.getElementById('diagClose')?.addEventListener('click', ()=>{
   document.getElementById('diagModal').hidden = true;
 });
@@ -9905,7 +10233,7 @@ document.getElementById('homeActAnalyze')?.addEventListener('click', ()=>{
   if (window.__TAURI__){
     window.__TAURI__.core.invoke('get_system_stats', { includeGpu: true }).then(renderHomeStats).catch(()=>{});
   }
-  runSystemDiagnostics();
+  sxaRun();
 });
 document.getElementById('homeActApplyRec2')?.addEventListener('click', ()=>{
   document.getElementById('homeActApplyRec')?.click();
@@ -12008,6 +12336,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.84', date:'28/11/2026', items:[
+    '<b>Análise do Sistema refeita do zero</b>: agora é uma central só de leitura (não aplica nada). Radar com passos reais, <b>nota de desempenho</b> animada, <b>suas peças</b> identificadas (classe, geração e idade da CPU e da GPU, RAM, discos, tela, placa-mãe), <b>registro do Windows com o que está ativado e não ativado</b> por categoria, o que está pesando agora e saúde de drivers e discos. Plano de energia, tempo ligado e antivírus ficaram de fora.' ] },
   { v:'1.1.83', date:'28/11/2026', items:[
     '<b>Analisar Sistema com foco em desempenho</b>: voltou a animação de radar durante a análise, com os passos acendendo um a um e a nota contando de 0 até o resultado. Saíram as checagens de <b>tempo ligado</b> e <b>antivírus</b>; o grupo Segurança virou <b>Desempenho</b>.' ] },
   { v:'1.1.82', date:'28/11/2026', items:[
