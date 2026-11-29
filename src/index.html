@@ -2144,6 +2144,16 @@
   }
 
 
+  /* ===== Modo Trabalho: escolha do perfil ===== */
+  .wm-ov{position:fixed;inset:0;z-index:330;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(5,7,10,.78);backdrop-filter:blur(8px);animation:sxaFade .2s ease both;} .wm-ov[hidden]{display:none;}
+  .wm-card{width:min(560px,100%);max-height:100%;overflow:auto;padding:22px;border-radius:20px;background:linear-gradient(var(--panel),var(--panel)),var(--bg);border:1px solid color-mix(in srgb,#14b8a6 35%,var(--border));box-shadow:0 30px 90px rgba(0,0,0,.6);animation:sxaPop .3s cubic-bezier(.2,.8,.2,1) both;}
+  .wm-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;margin-bottom:14px;} .wm-top b{display:block;font-size:17px;font-weight:800;color:var(--text);} .wm-top span{display:block;margin-top:3px;font-size:12px;line-height:1.5;color:var(--muted);}
+  .wm-list{display:flex;flex-direction:column;gap:8px;}
+  .wm-row{display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left;padding:13px 15px;border-radius:13px;cursor:pointer;font-family:inherit;color:var(--text);background:var(--item-bg);border:1px solid var(--item-border);transition:border-color .18s,transform .18s,background .18s;}
+  .wm-row:hover{border-color:#14b8a6;background:var(--item-bg-hover);transform:translateX(3px);} .wm-row.on{border-color:#14b8a6;box-shadow:inset 3px 0 0 #14b8a6;}
+  .wm-row b{display:block;font-size:13.5px;font-weight:800;} .wm-row em{display:block;margin-top:2px;font-style:normal;font-size:11.6px;line-height:1.45;color:var(--muted);} .wm-row small{flex:none;font-size:11px;font-weight:800;color:#14b8a6;white-space:nowrap;}
+  .wm-note{margin:14px 0 0;font-size:11.4px;line-height:1.55;color:var(--muted);}
+
   /* ===== Modos: Gamer e Trabalho ===== */
   .mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;}
   .mode-card{--mc:#8b5cf6;position:relative;display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;border-radius:13px;cursor:pointer;font-family:var(--sans);color:var(--text);background:var(--card);border:1px solid var(--border);overflow:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s,background .2s;}
@@ -3326,8 +3336,8 @@
         </button>
         <button type="button" class="mode-card work" id="modeWork" data-mode="work">
           <span class="mode-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg></span>
-          <span class="mode-body"><b>Modo Trabalho</b><em>Leve e estável pro dia a dia: menos telemetria e coisa em segundo plano, apps abrindo rápido. Não mexe em energia, Bluetooth, impressão nem Windows Update.</em><small id="modeSubWork">0 ajustes</small></span>
-          <span class="mode-state" id="modeStWork">Marcar</span>
+          <span class="mode-body"><b>Modo Trabalho</b><em>Escolha seu uso (vídeo, design, programação, streamer, escritório) e marque só o que ajuda sem atrapalhar o trabalho: busca, notificações e Windows Update ficam intactos.</em><small id="modeSubWork">6 perfis</small></span>
+          <span class="mode-state" id="modeStWork">Escolher</span>
         </button>
       </div>
     </div>
@@ -12458,6 +12468,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.87', date:'29/11/2026', items:[
+    '<b>Modo Trabalho por perfil de uso</b>: ao clicar, você escolhe Edição de vídeo, Design, Programação, Streamer, Escritório ou Uso geral, e o app marca só o que ajuda sem atrapalhar o trabalho. Nenhum perfil mexe na busca do Windows, nas notificações, nos apps em segundo plano, no Bluetooth, na impressão nem no Windows Update, e nenhum apaga arquivos.' ] },
   { v:'1.1.86', date:'28/11/2026', items:[
     '<b>Modo Gamer e Modo Trabalho</b>: dois cartões novos na página inicial (e botões na barra de cada aba). O <b>Gamer</b> marca os ajustes de latência e FPS. O <b>Trabalho</b> marca só o que deixa o PC leve e estável, sem mexer em energia, Bluetooth, impressão nem Windows Update. Eles só marcam: nada é aplicado até você clicar em Aplicar otimizações.' ] },
   { v:'1.1.85', date:'28/11/2026', items:[
@@ -12757,33 +12769,81 @@ const GAMER_MODE = [
   'sys_tick','sys_uiresponsiveness','sys_ndu','sys_bgapps','sys_notifications','sys_gamemode',
   'mn_visualfx'
 ];
-const WORK_MODE = [
-  'cpu_priority','cpu_energytelemetry','gpu_dvr',
-  'st_trim','st_memoryusage','st_disablelastaccess',
-  'mk_accessibility','nt_taskoffload','nt_lanman',
-  'sys_ndu','sys_uiresponsiveness','sys_reliability','sys_telemetry','sys_appcompat_ait','sys_activityhistory','sys_cortana','sys_gamebar',
-  'win_advertising_id','win_tailored','win_feedback_freq','win_show_extensions','win_explorer_thispc','win_taskbar_anim',
-  'su_steam','su_epic','su_battlenet','su_riot','su_adobe','su_nvidia_gfe','su_cortana'
+// Trabalho: equilíbrio entre desempenho e produtividade. NENHUM perfil mexe em busca/indexação do Windows,
+// notificações, apps em segundo plano, Bluetooth, impressão, Windows Update, nem em limpeza de arquivos.
+const WORK_BASE = [
+  'cpu_priority','cpu_energytelemetry','st_trim','st_disablelastaccess','mk_accessibility','nt_lanman',
+  'sys_ndu','sys_uiresponsiveness','sys_telemetry','sys_appcompat_ait',
+  'win_advertising_id','win_tailored','win_feedback_freq','win_show_extensions','win_explorer_thispc',
+  'su_steam','su_epic','su_battlenet','su_riot','su_cortana'
 ];
+const WORK_PROFILES = [
+  { key:'video', name:'Edição de vídeo', desc:'Premiere, DaVinci, After Effects: GPU, RAM e disco sem gargalo na exportação.',
+    ids:[...WORK_BASE,'cpu_throttle','cpu_corepark','gpu_powerthrottle_programs','gpu_scheduler','ram_largesystemcache','ram_compression','st_memoryusage','st_storport','pw_diskoff'] },
+  { key:'design', name:'Design', desc:'Photoshop, Illustrator, Figma: equilíbrio entre CPU e GPU, sem perder o visual.',
+    ids:[...WORK_BASE,'gpu_powerthrottle_programs','ram_largesystemcache','st_memoryusage'] },
+  { key:'dev', name:'Programação', desc:'IDEs, builds longos, containers: disco rápido e CPU livre pros processos pesados.',
+    ids:[...WORK_BASE,'cpu_throttle','cpu_corepark','ram_largesystemcache','st_memoryusage','st_storport','sys_reliability'] },
+  { key:'stream', name:'Streamer', desc:'OBS, Streamlabs: encoder, jogo e rede estáveis ao mesmo tempo.',
+    ids:[...WORK_BASE,'cpu_throttle','cpu_corepark','gpu_dvr','sys_gamebar','gpu_mpo','gpu_powerthrottle_programs','ram_largesystemcache','nt_qos','nt_nagle','nt_taskoffload','pw_usbsuspend','st_storport'] },
+  { key:'office', name:'Escritório', desc:'Office, navegador, reuniões: sistema responsivo sem gastar bateria à toa.',
+    ids:[...WORK_BASE,'gpu_dvr','sys_gamebar','win_taskbar_anim','mn_visualfx'] },
+  { key:'general', name:'Uso geral', desc:'Sem foco específico: o básico seguro pro dia a dia.',
+    ids:[...WORK_BASE,'gpu_dvr','st_memoryusage','nt_taskoffload'] }
+];
+let WORK_ACTIVE = null;
 const MODES = {
   gamer:{ ids:GAMER_MODE, sub:'modeSubGamer', st:'modeStGamer', card:'modeGamer', toast:'Modo Gamer marcado. Revise e clique em Aplicar otimizações.' },
-  work:{ ids:WORK_MODE, sub:'modeSubWork', st:'modeStWork', card:'modeWork', toast:'Modo Trabalho marcado. Revise e clique em Aplicar otimizações.' }
+  work:{ ids:WORK_BASE, sub:'modeSubWork', st:'modeStWork', card:'modeWork' }
 };
 function modeRows(ids){
   return ids.map(id => document.getElementById('chk_' + id)).filter(c => c && !c.disabled);
 }
+function modeStatus(ids){
+  const av = modeRows(ids), on = av.filter(c => c.checked).length;
+  const done = ids.filter(id => { const r = document.getElementById('row_' + id); return r && r.classList.contains('applied'); }).length;
+  return { av:av.length, on, done, full: av.length > 0 && on === av.length };
+}
 function modeSync(){
-  Object.values(MODES).forEach(m => {
-    const card = document.getElementById(m.card); if(!card) return;
-    const av = modeRows(m.ids), on = av.filter(c => c.checked).length;
-    const done = m.ids.filter(id => { const r = document.getElementById('row_' + id); return r && r.classList.contains('applied'); }).length;
-    document.getElementById(m.sub).textContent = `${av.length} ajuste${av.length === 1 ? '' : 's'} pra marcar${done ? ` · ${done} já aplicado${done > 1 ? 's' : ''}` : ''}`;
-    const active = av.length > 0 && on === av.length;
-    card.classList.toggle('active', active);
-    document.getElementById(m.st).textContent = active ? 'Marcado ✓' : 'Marcar';
+  const g = MODES.gamer, gc = document.getElementById(g.card);
+  if(gc){
+    const st = modeStatus(g.ids);
+    document.getElementById(g.sub).textContent = `${st.av} ajuste${st.av === 1 ? '' : 's'} pra marcar${st.done ? ` · ${st.done} já aplicado${st.done > 1 ? 's' : ''}` : ''}`;
+    gc.classList.toggle('active', st.full);
+    document.getElementById(g.st).textContent = st.full ? 'Marcado ✓' : 'Marcar';
+  }
+  const w = MODES.work, wc = document.getElementById(w.card);
+  if(wc){
+    const cur = WORK_PROFILES.filter(pr => modeStatus(pr.ids).full);
+    const pick = cur.find(pr => pr.key === WORK_ACTIVE) || cur[cur.length - 1] || null;
+    wc.classList.toggle('active', !!pick);
+    document.getElementById(w.sub).textContent = pick ? `Perfil: ${pick.name} · ${modeStatus(pick.ids).av} ajustes marcados` : '6 perfis: vídeo, design, programação, streamer, escritório e geral';
+    document.getElementById(w.st).textContent = pick ? 'Marcado ✓' : 'Escolher';
+  }
+  document.querySelectorAll('.wm-row').forEach(r => {
+    const pr = WORK_PROFILES.find(x => x.key === r.dataset.k); if(!pr) return;
+    const st = modeStatus(pr.ids);
+    r.querySelector('small').textContent = `${st.av} ajuste${st.av === 1 ? '' : 's'}${st.done ? ` · ${st.done} já aplicado${st.done > 1 ? 's' : ''}` : ''}`;
+    r.classList.toggle('on', st.full);
   });
 }
-function applyMode(key){ const m = MODES[key]; if(m) applyPreset(m.ids, m.toast); }
+function applyMode(key){ if(key === 'work'){ openWorkChooser(); return; } const m = MODES[key]; if(m) applyPreset(m.ids, m.toast); }
+function openWorkChooser(){
+  let ov = document.getElementById('wmOv');
+  if(!ov){
+    ov = document.createElement('div'); ov.className = 'wm-ov'; ov.id = 'wmOv'; ov.hidden = true;
+    ov.innerHTML = `<div class="wm-card"><div class="wm-top"><div><b>Modo Trabalho</b><span>Qual é o seu uso? Cada perfil marca só o que ajuda sem atrapalhar o trabalho.</span></div><button class="sxa-btn sxa-x" id="wmClose" aria-label="Fechar">×</button></div>
+      <div class="wm-list">${WORK_PROFILES.map(pr => `<button type="button" class="wm-row" data-k="${pr.key}"><span><b>${pr.name}</b><em>${pr.desc}</em></span><small></small></button>`).join('')}</div>
+      <p class="wm-note">Nenhum perfil mexe na busca do Windows, nas notificações, nos apps em segundo plano, no Bluetooth, na impressão, no Windows Update nem apaga arquivos. Só marca: nada é aplicado até você clicar em Aplicar otimizações.</p></div>`;
+    document.body.appendChild(ov);
+    const close = () => { ov.hidden = true; };
+    ov.querySelector('#wmClose').onclick = close;
+    ov.addEventListener('mousedown', e => { if(e.target === ov) close(); });
+    document.addEventListener('keydown', e => { if(e.key === 'Escape' && !ov.hidden) close(); });
+    ov.querySelectorAll('.wm-row').forEach(r => { r.onclick = () => { const pr = WORK_PROFILES.find(x => x.key === r.dataset.k); WORK_ACTIVE = pr.key; applyPreset(pr.ids, `Modo Trabalho (${pr.name}) marcado. Revise e clique em Aplicar otimizações.`); close(); }; });
+  }
+  ov.hidden = false; modeSync();
+}
 document.querySelectorAll('.mode-card').forEach(c => { c.onclick = () => applyMode(c.dataset.mode); });
 document.getElementById('presetGamer').onclick = () => applyMode('gamer');
 document.getElementById('presetWork').onclick = () => applyMode('work');
