@@ -2168,67 +2168,6 @@
   .mode-card.active{border-color:var(--mc);background:linear-gradient(90deg,color-mix(in srgb,var(--mc) 12%,transparent),transparent 70%),var(--card);box-shadow:inset 3px 0 0 var(--mc);}
   .mode-card.active .mode-state{background:var(--mc);color:#fff;border-color:var(--mc);}
 
-  /* =====================  ÁRVORE DA BARRA LATERAL (grupo > aba > subaba)  ===================== */
-  .tree-gh{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;padding:6px 4px;border-radius:7px;transition:color .15s,background .15s;}
-  .tree-gh:hover{color:var(--text);background:var(--item-bg);}
-  .tree-gh .chev{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .22s;transform:rotate(90deg);}
-  .tree-g.closed>.tree-gh .chev{transform:rotate(0);}
-  .tree-body,.tree-sl{display:grid;grid-template-rows:1fr;transition:grid-template-rows .26s cubic-bezier(.2,.8,.2,1);}
-  .tree-g.closed>.tree-body,.tree-sl.closed{grid-template-rows:0fr;}
-  .tree-in{overflow:hidden;min-height:0;}
-  aside#tabs button .chev{width:13px;height:13px;flex:none;margin-left:6px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.55;transition:transform .22s,opacity .15s;}
-  aside#tabs button.has-subs:hover .chev{opacity:1;}
-  aside#tabs button.has-subs.expanded .chev{transform:rotate(90deg);opacity:.9;}
-  .tree-sl{margin:2px 0 6px 20px;}
-  .tree-sl>.tree-in{border-left:1px solid var(--border-soft);}
-  .tree-sub{position:relative;display:flex;align-items:center;gap:9px;margin:1px 0 1px 12px;padding:7px 10px;border-radius:8px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;user-select:none;transition:background .15s,color .15s;}
-  .tree-sub::before{content:"";position:absolute;left:-12px;top:50%;width:10px;border-top:1px solid var(--border-soft);}
-  .tree-sub i{width:5px;height:5px;border-radius:50%;background:var(--muted2);flex:none;transition:background .15s;}
-  .tree-sub .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .tree-sub .n{font-size:10.5px;opacity:.7;font-variant-numeric:tabular-nums;}
-  .tree-sub:hover{background:var(--item-bg);color:var(--text);}
-  .tree-sub.on{color:var(--text);background:var(--accent-dim);} .tree-sub.on i{background:var(--accent);}
-  .tree-sub.adv i{background:#f59e0b;}
-  .acc-section{scroll-margin-top:96px;}
-  /* ----- cabeçalho de grupo igual às abas, com ícone, barra e animações ----- */
-  aside#tabs .tree-gh{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;margin:8px 0 0;padding:9px 10px 9px 13px;border-radius:8px;border:1px solid transparent;font-size:11.5px;letter-spacing:.045em;text-transform:uppercase;font-weight:700;color:var(--muted);background:transparent;transition:background .16s ease,color .16s ease,transform .12s ease;}
-  aside#tabs .tree-gh::before{content:"";position:absolute;left:0;top:50%;width:3px;height:0;border-radius:0 3px 3px 0;background:var(--accent);transform:translateY(-50%);transition:height .22s cubic-bezier(.2,.8,.2,1);}
-  aside#tabs .tree-g:not(.closed)>.tree-gh::before{height:60%;}
-  aside#tabs .tree-gh:hover{color:var(--text);background:var(--card);}
-  aside#tabs .tree-gh:active{transform:scale(.965);}
-  aside#tabs .tree-g:not(.closed)>.tree-gh{color:var(--text);background:color-mix(in srgb,var(--accent) 9%,transparent);}
-  .tree-gh .gico{width:20px;height:20px;flex:none;display:grid;place-items:center;} .tree-gh .gico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
-  .tree-gh.pop .gico{animation:tabIconPop .45s cubic-bezier(.34,1.56,.64,1);}
-  .tree-gh .gl{flex:1;white-space:nowrap;}
-  .tree-gh .gc{font-size:10px;font-weight:700;color:var(--muted2);background:var(--card);border:1px solid var(--border);border-radius:999px;padding:1px 6px;font-family:var(--mono);flex-shrink:0;letter-spacing:0;}
-  .tree-gh .chev{width:14px;height:14px;transition:transform .32s cubic-bezier(.34,1.56,.64,1);}
-  aside#tabs button .chev{transition:transform .32s cubic-bezier(.34,1.56,.64,1),opacity .15s;}
-  @keyframes treeIn{from{opacity:0;transform:translateX(-12px);}to{opacity:1;transform:none;}}
-  .tree-g.just-open .tree-in>*,.tree-sl.just-open .tree-sub{animation:treeIn .38s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*55ms + 60ms);}
-  .tree-sl.just-open .tree-sub:nth-child(1){--i:0;} .tree-sl.just-open .tree-sub:nth-child(2){--i:1;} .tree-sl.just-open .tree-sub:nth-child(3){--i:2;} .tree-sl.just-open .tree-sub:nth-child(4){--i:3;} .tree-sl.just-open .tree-sub:nth-child(5){--i:4;} .tree-sl.just-open .tree-sub:nth-child(6){--i:5;} .tree-sl.just-open .tree-sub:nth-child(7){--i:6;} .tree-sl.just-open .tree-sub:nth-child(8){--i:7;} .tree-sl.just-open .tree-sub:nth-child(9){--i:8;} .tree-sl.just-open .tree-sub:nth-child(10){--i:9;}
-  .tree-in>*:nth-child(1){--i:0;}
-  .tree-in>*:nth-child(2){--i:1;}
-  .tree-in>*:nth-child(3){--i:2;}
-  .tree-in>*:nth-child(4){--i:3;}
-  .tree-in>*:nth-child(5){--i:4;}
-  .tree-in>*:nth-child(6){--i:5;}
-  .tree-in>*:nth-child(7){--i:6;}
-  .tree-in>*:nth-child(8){--i:7;}
-  .tree-in>*:nth-child(9){--i:8;}
-  .tree-in>*:nth-child(10){--i:9;}
-  .tree-in>*:nth-child(11){--i:10;}
-  .tree-in>*:nth-child(12){--i:11;}
-  .tree-sub:active{transform:scale(.97);}
-  .tree-sub.tick i{animation:sxBlink .5s ease 1;}
-  .rip{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.2;transform:scale(0);animation:ripple .6s ease-out forwards;}
-  @keyframes ripple{to{transform:scale(1);opacity:0;}}
-  .sidebar-compact aside#tabs .tree-gh{height:1px;padding:0;margin:12px 6px;overflow:hidden;color:transparent;font-size:0;background:var(--border-soft);border:0;} .sidebar-compact .tree-gh>*{display:none;}
-  @media (prefers-reduced-motion:reduce){.tree-g.just-open .tree-in>*,.tree-sl.just-open .tree-sub,.tree-gh.pop .gico,.rip{animation:none!important;}}
-  .sidebar-compact .tree-g.closed>.tree-body{grid-template-rows:1fr;}
-  .sidebar-compact .tree-sl,.sidebar-compact aside#tabs button .chev,.sidebar-compact .tree-gh svg{display:none;}
-  .sidebar-compact .tree-gh{padding:0;}
-  @media (prefers-reduced-motion:reduce){.tree-body,.tree-sl,.tree-gh .chev,aside#tabs button .chev{transition:none;}}
-
   /* =====================  LISTA LIMPA DE AJUSTES  ===================== */
   [id^="panel-"]:not(#panel-games) .acc-section{margin-bottom:26px;}
   [id^="panel-"]:not(#panel-games) .acc-header{background:none;border:0;border-bottom:1px solid var(--border-soft);border-radius:0;box-shadow:none;padding:2px 2px 9px;}
@@ -10485,102 +10424,14 @@ if (ungroupedCatIds.length){
   TAB_GROUPS.push({ label: "Outros", cats: ungroupedCatIds });
 }
 
-// ===== Árvore da barra lateral: grupo > aba > subaba (grupos de ajustes), com setas =====
-const TREE_KEY = 'fx.tree.v1';
-const treeState = (() => { try{ const t = JSON.parse(localStorage.getItem(TREE_KEY) || '{}'); return { groups:Array.isArray(t.groups) ? t.groups : [], subs:Array.isArray(t.subs) ? t.subs : [] }; }catch(e){ return { groups:[], subs:[] }; } })();
-const TREE_GROUP_ICON = {
-  'Hardware':'<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
-  'Sistema':'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
-  'Windows':'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
-  'Periféricos':'<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
-  'Jogos':'<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9"/><circle cx="18" cy="13.8" r=".9"/>',
-  'Outros':'<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>'
-};
-const TREE_CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
-function treeSave(){ try{ localStorage.setItem(TREE_KEY, JSON.stringify(treeState)); }catch(e){} }
-function treeSetGroup(label, open){
-  const tg = [...document.querySelectorAll('.tree-g')].find(x => x.dataset.g === label); if(!tg) return;
-  tg.classList.toggle('closed', !open);
-  const gh = tg.querySelector('.tree-gh');
-  if(gh){ gh.classList.remove('pop'); void gh.offsetWidth; gh.classList.add('pop'); }
-  if(open){ tg.classList.add('just-open'); clearTimeout(tg._jt); tg._jt = setTimeout(() => tg.classList.remove('just-open'), 900); }
-  const i = treeState.groups.indexOf(label);
-  if(open && i < 0) treeState.groups.push(label); if(!open && i >= 0) treeState.groups.splice(i, 1);
-  treeSave();
-}
-function treeSetSub(catId, open){
-  const sl = document.querySelector(`.tree-sl[data-cat="${catId}"]`), btn = document.querySelector(`#tabs button[data-cat="${catId}"]`); if(!sl) return;
-  sl.classList.toggle('closed', !open); if(btn) btn.classList.toggle('expanded', open);
-  if(open){ sl.classList.add('just-open'); clearTimeout(sl._jt); sl._jt = setTimeout(() => sl.classList.remove('just-open'), 900); }
-  const i = treeState.subs.indexOf(catId);
-  if(open && i < 0) treeState.subs.push(catId); if(!open && i >= 0) treeState.subs.splice(i, 1);
-  treeSave();
-}
-function treeReveal(catId){
-  const btn = document.querySelector(`#tabs button[data-cat="${catId}"]`); if(!btn) return;
-  const tg = btn.closest('.tree-g'); if(tg && tg.classList.contains('closed')) treeSetGroup(tg.dataset.g, true);
-  document.querySelectorAll('.tree-sub.on').forEach(x => { const c = x.closest('.tree-sl'); if(!c || c.dataset.cat !== catId) x.classList.remove('on'); });
-}
-function treeGoGroup(catId, gid){
-  const btn = document.querySelector(`#tabs button[data-cat="${catId}"]`); if(!btn) return;
-  if(!btn.classList.contains('active')) switchTab(catId);
-  if(!btn.classList.contains('active')) return;
-  document.querySelectorAll('.tree-sub.on').forEach(x => x.classList.remove('on'));
-  const me = document.querySelector(`.tree-sl[data-cat="${catId}"] .tree-sub[data-gid="${gid}"]`); if(me) me.classList.add('on');
-  setTimeout(() => {
-    const panel = document.getElementById('panel-' + catId), sec = panel && panel.querySelector(`.acc-section[data-group="${gid}"]`); if(!sec) return;
-    sec.classList.add('open'); sec.scrollIntoView({ behavior:'smooth', block:'start' });
-    sec.classList.remove('sx-flash'); void sec.offsetWidth; sec.classList.add('sx-flash');
-  }, 90);
-}
-function treeBuildSubs(catId, panel){
-  const btn = document.querySelector(`#tabs button[data-cat="${catId}"]`); if(!btn || !panel) return;
-  const old = btn.nextElementSibling; if(old && old.classList.contains('tree-sl')) old.remove();
-  const oc = btn.querySelector('.chev'); if(oc) oc.remove();
-  btn.classList.remove('has-subs', 'expanded');
-  const secs = [...panel.querySelectorAll('.acc-section')];
-  if(secs.length < 2) return;
-  const items = secs.map(sec => {
-    const l = sec.querySelector('.acc-left'); if(!l) return null;
-    const c = l.cloneNode(true); c.querySelectorAll('.dot,.acc-badge').forEach(x => x.remove());
-    const label = c.textContent.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s*\(.*?\)\s*$/, '').trim();
-    const b = sec.querySelector('.acc-badge');
-    return label ? { gid:sec.dataset.group, label, n:b ? b.textContent : '', adv:sec.classList.contains('adv') } : null;
-  }).filter(Boolean);
-  if(items.length < 2) return;
-  const sl = document.createElement('div'); sl.className = 'tree-sl' + (treeState.subs.includes(catId) ? '' : ' closed'); sl.dataset.cat = catId;
-  sl.innerHTML = `<div class="tree-in">${items.map(it => `<div class="tree-sub${it.adv ? ' adv' : ''}" role="button" tabindex="0" data-gid="${ppEsc(it.gid)}"><i></i><span class="t">${ppEsc(it.label)}</span><span class="n">${ppEsc(it.n)}</span></div>`).join('')}</div>`;
-  btn.insertAdjacentElement('afterend', sl);
-  btn.insertAdjacentHTML('beforeend', TREE_CHEV);
-  btn.classList.add('has-subs'); btn.classList.toggle('expanded', !sl.classList.contains('closed'));
-  sl.querySelectorAll('.tree-sub').forEach(el => { el.onclick = () => { el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); treeGoGroup(catId, el.dataset.gid); }; el.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); el.click(); } }; });
-}
-
-tabsEl.addEventListener('pointerdown', e => {
-  const t = e.target.closest('#tabs button, .tree-gh'); if(!t || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = t.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2, sp = document.createElement('span');
-  sp.className = 'rip'; sp.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
-  t.appendChild(sp); setTimeout(() => sp.remove(), 650);
-});
-
 TAB_GROUPS.forEach(group => {
   const validCats = group.cats.filter(id => DATA[id]);
   if (!validCats.length) return;
 
-  const treeG = document.createElement('div');
-  treeG.className = 'tree-g' + (treeState.groups.includes(group.label) ? '' : ' closed');
-  treeG.dataset.g = group.label;
   const sectionLabel = document.createElement('div');
-  sectionLabel.className = 'tab-group-label tree-gh';
-  sectionLabel.setAttribute('role', 'button'); sectionLabel.tabIndex = 0;
-  const gCount = validCats.reduce((n, c) => n + (NON_TWEAK_CATS.includes(c) ? 0 : catItemCount(c)), 0);
-  sectionLabel.innerHTML = `<span class="gico"><svg viewBox="0 0 24 24">${TREE_GROUP_ICON[group.label] || TREE_GROUP_ICON.Outros}</svg></span><span class="gl">${group.label}</span>${gCount ? `<span class="gc">${gCount}</span>` : ''}${TREE_CHEV}`;
-  sectionLabel.onclick = () => treeSetGroup(group.label, treeG.classList.contains('closed'));
-  sectionLabel.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); sectionLabel.click(); } };
-  const treeBody = document.createElement('div'); treeBody.className = 'tree-body';
-  const treeIn = document.createElement('div'); treeIn.className = 'tree-in';
-  treeBody.appendChild(treeIn); treeG.append(sectionLabel, treeBody);
-  tabsEl.appendChild(treeG);
+  sectionLabel.className = 'tab-group-label';
+  sectionLabel.textContent = group.label;
+  tabsEl.appendChild(sectionLabel);
 
   validCats.forEach(catId => {
     const i = catIds.indexOf(catId);
@@ -10589,8 +10440,8 @@ TAB_GROUPS.forEach(group => {
     btn.dataset.cat = catId;
     btn.style.setProperty('--btn-color', CAT_COLORS[catId]);
     btn.style.setProperty('--btn-bg', CAT_COLORS[catId] + '22');
-    btn.onclick = ()=>{ const was = btn.classList.contains('active'); switchTab(catId); if(btn.classList.contains('active') && btn.classList.contains('has-subs')) treeSetSub(catId, was ? btn.nextElementSibling.classList.contains('closed') : true); };
-    treeIn.appendChild(btn);
+    btn.onclick = ()=>switchTab(catId);
+    tabsEl.appendChild(btn);
 
     const panel = document.createElement('div');
     panel.className = 'panel';
@@ -10748,7 +10599,6 @@ function switchTab(catId){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active', b.dataset.cat===catId));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active', p.id==='panel-'+catId));
   setTabAccent(catId);
-  if(typeof treeReveal === 'function') treeReveal(catId);
   const barEl = document.querySelector('.bar');
   if(barEl) barEl.style.display = (catId === 'admin') ? 'none' : '';
   if(catId === 'admin'){
@@ -11498,7 +11348,6 @@ function gameTileIcon(title, group){
   if(catId === 'monitor') dispInit(panel);
   if(catId === 'cpu') cphHubInit(panel);
   if(catId === 'system') sxHubInit(panel);
-  treeBuildSubs(catId, panel);
   detectApplied(catId, panel);
 
   panel.querySelectorAll('.acc-toggle-open').forEach(h=>{
@@ -12625,10 +12474,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
-  { v:'1.1.90', date:'29/11/2026', items:[
-    '<b>Menu lateral mais bonito</b>: os grupos agora têm ícone, contador e a mesma barrinha das abas, abrem com animação em cascata e as abas e subabas têm efeito de clique.' ] },
-  { v:'1.1.89', date:'29/11/2026', items:[
-    '<b>Menu lateral em árvore</b>: os grupos (Hardware, Sistema, Windows, Periféricos e Jogos) abrem e fecham com seta, e cada aba que tem seções ganha uma seta que mostra as subabas embaixo, como no registro do Windows. Clique numa subaba para ir direto àquela seção. O menu lembra o que você deixou aberto.' ] },
+  { v:'1.1.91', date:'29/11/2026', items:[
+    '<b>Menu lateral voltou ao formato anterior</b>: tiramos a árvore com setas e as subabas, e o menu ficou como era antes, com os grupos e as abas em lista.' ] },
   { v:'1.1.88', date:'29/11/2026', items:[
     '<b>Análise do Sistema mais limpa e profissional</b>: resumo enxuto no topo (nota, o que mais pesa e contadores), categorias na lateral e um painel por vez ao lado, no lugar da tela única lotada. Saíram drivers e erros do sistema, que não eram o foco. Continua só leitura.' ] },
   { v:'1.1.87', date:'29/11/2026', items:[
