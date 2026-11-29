@@ -2144,6 +2144,20 @@
   }
 
 
+  /* ===== Modos: Gamer e Trabalho ===== */
+  .mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;}
+  .mode-card{--mc:#8b5cf6;position:relative;display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;border-radius:13px;cursor:pointer;font-family:var(--sans);color:var(--text);background:var(--card);border:1px solid var(--border);overflow:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s,background .2s;}
+  .mode-card.work{--mc:#14b8a6;}
+  .mode-card::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(260px 120px at 0% 0%,color-mix(in srgb,var(--mc) 18%,transparent),transparent 70%);opacity:.7;transition:opacity .2s;}
+  .mode-card:hover{transform:translateY(-3px);border-color:var(--mc);box-shadow:0 16px 32px -20px var(--mc);}
+  .mode-card:hover::before{opacity:1;} .mode-card:active{transform:translateY(-1px);}
+  .mode-card>*{position:relative;}
+  .mode-ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--mc),color-mix(in srgb,var(--mc) 55%,#000));box-shadow:0 8px 18px -8px var(--mc);} .mode-ic svg{width:23px;height:23px;}
+  .mode-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;} .mode-body b{font-size:14px;font-weight:800;} .mode-body em{font-style:normal;font-size:11.6px;line-height:1.5;color:var(--muted);} .mode-body small{font-size:10.8px;font-weight:700;color:var(--mc);}
+  .mode-state{flex:none;font-size:11px;font-weight:800;padding:6px 12px;border-radius:99px;color:var(--mc);background:color-mix(in srgb,var(--mc) 13%,transparent);border:1px solid color-mix(in srgb,var(--mc) 32%,transparent);}
+  .mode-card.active{border-color:var(--mc);background:linear-gradient(90deg,color-mix(in srgb,var(--mc) 12%,transparent),transparent 70%),var(--card);box-shadow:inset 3px 0 0 var(--mc);}
+  .mode-card.active .mode-state{background:var(--mc);color:#fff;border-color:var(--mc);}
+
   /* =====================  LISTA LIMPA DE AJUSTES  ===================== */
   [id^="panel-"]:not(#panel-games) .acc-section{margin-bottom:26px;}
   [id^="panel-"]:not(#panel-games) .acc-header{background:none;border:0;border-bottom:1px solid var(--border-soft);border-radius:0;box-shadow:none;padding:2px 2px 9px;}
@@ -3304,6 +3318,18 @@
           <p class="profile-card-sub">Começar do zero</p>
         </button>
       </div>
+      <div class="mode-grid">
+        <button type="button" class="mode-card gamer" id="modeGamer" data-mode="gamer">
+          <span class="mode-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.8" r=".9" fill="currentColor"/></svg></span>
+          <span class="mode-body"><b>Modo Gamer</b><em>Menos latência e mais FPS: prioridade pros jogos, mouse 1:1, rede sem atraso e CPU/GPU em desempenho.</em><small id="modeSubGamer">0 ajustes</small></span>
+          <span class="mode-state" id="modeStGamer">Marcar</span>
+        </button>
+        <button type="button" class="mode-card work" id="modeWork" data-mode="work">
+          <span class="mode-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg></span>
+          <span class="mode-body"><b>Modo Trabalho</b><em>Leve e estável pro dia a dia: menos telemetria e coisa em segundo plano, apps abrindo rápido. Não mexe em energia, Bluetooth, impressão nem Windows Update.</em><small id="modeSubWork">0 ajustes</small></span>
+          <span class="mode-state" id="modeStWork">Marcar</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -3322,6 +3348,8 @@
       <button id="presetRecommended" class="preset-btn preset-btn-highlight">Recomendado</button>
       <button id="presetPerformance" class="preset-btn preset-btn-performance">Performance</button>
       <button id="presetUltra" class="preset-btn preset-btn-ultra">Ultra Performance</button>
+      <button id="presetGamer" class="preset-btn" title="Ajustes de latência e FPS pra jogar">Modo Gamer</button>
+      <button id="presetWork" class="preset-btn" title="Ajustes leves e estáveis pro trabalho">Modo Trabalho</button>
       <span class="sidebar-divider" style="width:1px;height:20px;background:var(--border);margin:0 2px;"></span>
       <button id="exportConfigBtn" class="preset-btn" title="Baixar sua seleção atual como arquivo .json">Exportar</button>
       <button id="importConfigBtn" class="preset-btn" title="Carregar uma seleção salva">Importar</button>
@@ -12430,6 +12458,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.86', date:'28/11/2026', items:[
+    '<b>Modo Gamer e Modo Trabalho</b>: dois cartões novos na página inicial (e botões na barra de cada aba). O <b>Gamer</b> marca os ajustes de latência e FPS. O <b>Trabalho</b> marca só o que deixa o PC leve e estável, sem mexer em energia, Bluetooth, impressão nem Windows Update. Eles só marcam: nada é aplicado até você clicar em Aplicar otimizações.' ] },
   { v:'1.1.85', date:'28/11/2026', items:[
     '<b>Listas de ajustes mais limpas</b>: cada opção agora é uma linha só (ícone, nome, descrição e chave), sem cards altos. Os ajustes <b>avançados</b> ficam separados no fim, com aviso. O app lê o registro e marca como <b>detectado / já aplicado</b> o que o seu Windows já tem, e mostra quantos no topo de cada aba.' ] },
   { v:'1.1.84', date:'28/11/2026', items:[
@@ -12713,6 +12743,51 @@ document.getElementById('presetRecommended').onclick = ()=> applyPreset(RECOMMEN
 document.getElementById('presetPerformance').onclick = ()=> applyPreset(PERFORMANCE_PRESET, 'Preset Performance aplicado');
 document.getElementById('presetUltra').onclick = ()=> applyPreset(ULTRA_PRESET, 'Preset Ultra Performance aplicado');
 
+
+// ---------- Modos: Gamer e Trabalho (só marcam os ajustes; nada é aplicado até clicar em Aplicar) ----------
+const GAMER_MODE = [
+  'cpu_priority','cpu_responsiveness','cpu_games_task','cpu_lowlatency_task','cpu_maxstate','cpu_procmin','cpu_boostmode','cpu_throttle',
+  'cpu_numproc','cpu_corepark','cpu_idlescaling','cpu_msi_interrupts','cpu_coalescing','cpu_turbo',
+  'gpu_dvr','gpu_mpo','gpu_scheduler','gpu_games_priority','gpu_lowlatency_priority','gpu_energydrv',
+  'ram_largesystemcache','ram_compression','ram_svchost',
+  'st_superfetch','st_storport','st_memoryusage','st_trim',
+  'mk_threshold','mk_curves','mk_accessibility','mk_keyboardrate','mk_dataqueue',
+  'pw_ultimate','pw_usbsuspend','pw_diskoff',
+  'nt_nagle','nt_qos','nt_activeprobing','nt_initialrto','nt_taskoffload','nt_lanman',
+  'sys_tick','sys_uiresponsiveness','sys_ndu','sys_bgapps','sys_notifications','sys_gamemode',
+  'mn_visualfx'
+];
+const WORK_MODE = [
+  'cpu_priority','cpu_energytelemetry','gpu_dvr',
+  'st_trim','st_memoryusage','st_disablelastaccess',
+  'mk_accessibility','nt_taskoffload','nt_lanman',
+  'sys_ndu','sys_uiresponsiveness','sys_reliability','sys_telemetry','sys_appcompat_ait','sys_activityhistory','sys_cortana','sys_gamebar',
+  'win_advertising_id','win_tailored','win_feedback_freq','win_show_extensions','win_explorer_thispc','win_taskbar_anim',
+  'su_steam','su_epic','su_battlenet','su_riot','su_adobe','su_nvidia_gfe','su_cortana'
+];
+const MODES = {
+  gamer:{ ids:GAMER_MODE, sub:'modeSubGamer', st:'modeStGamer', card:'modeGamer', toast:'Modo Gamer marcado. Revise e clique em Aplicar otimizações.' },
+  work:{ ids:WORK_MODE, sub:'modeSubWork', st:'modeStWork', card:'modeWork', toast:'Modo Trabalho marcado. Revise e clique em Aplicar otimizações.' }
+};
+function modeRows(ids){
+  return ids.map(id => document.getElementById('chk_' + id)).filter(c => c && !c.disabled);
+}
+function modeSync(){
+  Object.values(MODES).forEach(m => {
+    const card = document.getElementById(m.card); if(!card) return;
+    const av = modeRows(m.ids), on = av.filter(c => c.checked).length;
+    const done = m.ids.filter(id => { const r = document.getElementById('row_' + id); return r && r.classList.contains('applied'); }).length;
+    document.getElementById(m.sub).textContent = `${av.length} ajuste${av.length === 1 ? '' : 's'} pra marcar${done ? ` · ${done} já aplicado${done > 1 ? 's' : ''}` : ''}`;
+    const active = av.length > 0 && on === av.length;
+    card.classList.toggle('active', active);
+    document.getElementById(m.st).textContent = active ? 'Marcado ✓' : 'Marcar';
+  });
+}
+function applyMode(key){ const m = MODES[key]; if(m) applyPreset(m.ids, m.toast); }
+document.querySelectorAll('.mode-card').forEach(c => { c.onclick = () => applyMode(c.dataset.mode); });
+document.getElementById('presetGamer').onclick = () => applyMode('gamer');
+document.getElementById('presetWork').onclick = () => applyMode('work');
+
 /* ---------- cards de perfil rápido (home) ---------- */
 function renderProfileCardCounts(){
   const setSub = (id, count, base)=>{ const el = document.getElementById(id); if(el) el.textContent = `${base} · ${count} ajustes`; };
@@ -12860,6 +12935,7 @@ function updateCount(){
   renderStats();
   renderScoreBoard();
   saveSelection();
+  if(typeof modeSync === 'function') modeSync();
 }
 updateCount();
 
