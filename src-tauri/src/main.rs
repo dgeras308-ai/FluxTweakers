@@ -98,6 +98,7 @@ struct InstalledGame {
     name: String,
     exe_path: String,
     source: String, // "steam" | "epic"
+    appid: String,  // id da Steam (vazio fora da Steam), usado pra buscar a capa
 }
 
 #[derive(Serialize)]
@@ -394,7 +395,7 @@ fn scan_ubisoft_games() -> Vec<InstalledGame> {
                         .map(|n| n.to_string_lossy().to_string())
                         .unwrap_or_else(|| "Jogo Ubisoft".to_string());
                     if !result.iter().any(|g: &InstalledGame| g.exe_path == exe) {
-                        result.push(InstalledGame { name, exe_path: exe, source: "ubisoft".to_string() });
+                        result.push(InstalledGame { name, exe_path: exe, source: "ubisoft".to_string(), appid: String::new() });
                     }
                 }
             }
@@ -421,7 +422,7 @@ fn scan_rockstar_games() -> Vec<InstalledGame> {
             if lower.contains("launcher") || lower.contains("social club") { continue; }
             if let Some(exe) = find_main_exe(&path) {
                 let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Jogo Rockstar".to_string());
-                result.push(InstalledGame { name, exe_path: exe, source: "rockstar".to_string() });
+                result.push(InstalledGame { name, exe_path: exe, source: "rockstar".to_string(), appid: String::new() });
             }
         }
     }
@@ -469,7 +470,8 @@ fn scan_steam_games() -> Vec<InstalledGame> {
             if let (Some(name), Some(installdir)) = (name, installdir) {
                 let game_dir = steamapps.join("common").join(&installdir);
                 if let Some(exe) = find_main_exe(&game_dir) {
-                    result.push(InstalledGame { name, exe_path: exe, source: "steam".to_string() });
+                    let appid = fname.trim_start_matches("appmanifest_").trim_end_matches(".acf").to_string();
+                    result.push(InstalledGame { name, exe_path: exe, source: "steam".to_string(), appid });
                 }
             }
         }
@@ -538,6 +540,7 @@ fn scan_epic_games() -> Vec<InstalledGame> {
                     name: name.to_string(),
                     exe_path: full.to_string_lossy().to_string(),
                     source: "epic".to_string(),
+                    appid: String::new(),
                 });
             }
         }

@@ -2508,6 +2508,33 @@
   .sxb-notes{display:flex;flex-direction:column;gap:7px;margin-top:10px;} .sxb-note{display:flex;gap:10px;align-items:flex-start;font-size:11.8px;line-height:1.5;color:var(--muted);} .sxb-note i{flex:none;width:7px;height:7px;margin-top:6px;border-radius:50%;background:#60a5fa;} .sxb-note.warn i{background:#f59e0b;} .sxb-note.bad i{background:#ef4444;} .sxb-note.ok i{background:#22c55e;} .sxb-note b{display:block;color:var(--text);font-size:12px;}
   .sxb-pills{display:flex;flex-wrap:wrap;gap:7px;} .sxb-pills i{font-style:normal;font-size:11.5px;font-weight:700;padding:6px 12px;border-radius:99px;color:var(--text);background:var(--item-bg);border:1px solid var(--border);}
   @media (max-width:900px){.sxb-hero{grid-template-columns:1fr;text-align:center;}.sxb-ring{margin:0 auto;}.sxb-chips{justify-content:center;}.sxb-stats{border-left:0;padding-left:0;flex-direction:row;justify-content:center;flex-wrap:wrap;}.sxb-main{grid-template-columns:1fr;}.sxb-area,.sxb-proc{grid-template-columns:38px minmax(0,1fr);}.sxb-meter{display:none;}}
+  /* ===== Análise: escolha de modo, perfis e jogos com capa ===== */
+  .sxb-tile.warn{color:#f59e0b;background:color-mix(in srgb,#f59e0b 13%,transparent);} .sxb-pill.warn{color:#fbbf24;background:color-mix(in srgb,#f59e0b 11%,transparent);border-color:color-mix(in srgb,#f59e0b 30%,transparent);}
+  .sxm{max-width:940px;margin:0 auto;padding:8px 0 20px;animation:sxaUp .35s cubic-bezier(.2,.8,.2,1) both;}
+  .sxm h2{margin:0 0 6px;font-size:24px;font-weight:800;color:var(--text);letter-spacing:-.01em;} .sxm>p{margin:0 0 22px;font-size:13px;color:var(--muted);}
+  .sxm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}
+  .sxm-card{--mc:var(--accent);text-align:left;display:flex;flex-direction:column;gap:10px;padding:22px;border-radius:16px;cursor:pointer;font-family:inherit;color:var(--text);background:var(--card);border:1px solid var(--border);transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s;}
+  .sxm-card.gamer{--mc:#8b5cf6;} .sxm-card.work{--mc:#14b8a6;}
+  .sxm-card:hover{transform:translateY(-4px);border-color:var(--mc);box-shadow:0 20px 40px -24px var(--mc);} .sxm-card:active{transform:translateY(-1px);}
+  .sxm-ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--mc),color-mix(in srgb,var(--mc) 55%,#000));box-shadow:0 8px 18px -8px var(--mc);} .sxm-ic svg{width:24px;height:24px;}
+  .sxm-card b{font-size:16px;font-weight:800;} .sxm-card em{font-style:normal;font-size:12.3px;line-height:1.55;color:var(--muted);}
+  .sxm-list{display:flex;flex-direction:column;gap:8px;}
+  .sxm-row{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;padding:15px 18px;border-radius:13px;cursor:pointer;font-family:inherit;color:var(--text);background:var(--item-bg);border:1px solid var(--item-border);transition:border-color .18s,transform .18s,background .18s;}
+  .sxm-row:hover{border-color:#14b8a6;background:var(--item-bg-hover);transform:translateX(4px);} .sxm-row b{display:block;font-size:14px;font-weight:800;} .sxm-row em{display:block;margin-top:2px;font-style:normal;font-size:12px;color:var(--muted);} .sxm-row i{font-style:normal;flex:none;font-size:11.5px;font-weight:800;color:#14b8a6;}
+  .sxg-feature{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;width:100%;text-align:left;margin-bottom:14px;padding:14px 18px 14px 14px;border-radius:16px;cursor:pointer;font-family:inherit;color:var(--text);background:linear-gradient(90deg,color-mix(in srgb,#8b5cf6 14%,transparent),transparent 70%),var(--card);border:1px solid color-mix(in srgb,#8b5cf6 40%,var(--border));transition:transform .2s,box-shadow .2s;} .sxg-feature:hover{transform:translateY(-3px);box-shadow:0 20px 40px -26px #8b5cf6;}
+  .sxg-mos{display:flex;} .sxg-mos .sxg-cv{width:112px;margin-left:-26px;border-radius:9px;border:2px solid var(--bg);box-shadow:0 8px 16px -8px #000;} .sxg-mos .sxg-cv:first-child{margin-left:0;}
+  .sxg-mos .sxg-fb b{display:none;} .sxg-mos .sxg-fb i{width:30px;height:30px;}
+  .sxg-ft b{display:block;font-size:16px;font-weight:800;} .sxg-ft em{display:block;margin-top:3px;font-style:normal;font-size:12.3px;color:var(--muted);line-height:1.5;} .sxg-feature>i{font-style:normal;font-size:12px;font-weight:800;color:#a78bfa;}
+  .sxg-search{width:100%;margin-bottom:14px;padding:11px 14px;border-radius:11px;font-family:inherit;font-size:13px;color:var(--text);background:var(--item-bg);border:1px solid var(--border);outline:none;} .sxg-search:focus{border-color:#8b5cf6;}
+  .sxg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;}
+  .sxg-card{padding:0;text-align:left;border-radius:14px;overflow:hidden;cursor:pointer;font-family:inherit;color:var(--text);background:var(--card);border:1px solid var(--border);transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s;display:flex;flex-direction:column;} .sxg-card.static{cursor:default;}
+  .sxg-card:not(.static):hover{transform:translateY(-4px);border-color:#8b5cf6;box-shadow:0 18px 34px -22px #8b5cf6;}
+  .sxg-wrap{position:relative;display:block;} .sxg-badge{position:absolute;top:8px;left:8px;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:99px;color:#fff;background:rgba(22,163,74,.92);}
+  .sxg-cv{display:block;position:relative;width:100%;aspect-ratio:460/215;overflow:hidden;background:#12151c;} .sxg-cv img{width:100%;height:100%;object-fit:cover;display:block;}
+  .sxg-fb{position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:6px;display:flex;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 26%,#12151c),#12151c);} .sxg-fb i{display:block;width:42px;height:42px;} .sxg-fb i svg{width:100%;height:100%;} .sxg-fb b{font-size:11.5px;padding:0 10px;text-align:center;color:#fff;line-height:1.3;}
+  .sxg-meta{display:flex;flex-direction:column;gap:5px;align-items:flex-start;padding:11px 13px;} .sxg-meta b{font-size:13px;font-weight:700;line-height:1.3;} .sxg-meta>span{font-size:11px;color:var(--muted);}
+  .sxg-hero{display:grid;grid-template-columns:min(320px,45%) 1fr;gap:20px;align-items:center;margin-bottom:16px;} .sxg-hero .sxg-cv{border-radius:14px;box-shadow:0 16px 36px -20px #000;} .sxg-hero h3{margin:0 0 4px;font-size:20px;font-weight:800;color:var(--text);} .sxg-hero p{margin:0 0 10px;font-size:12.5px;color:var(--muted);}
+  @media (max-width:700px){.sxg-hero{grid-template-columns:1fr;}.sxg-feature{grid-template-columns:1fr;}}
   @media (prefers-reduced-motion:reduce){.sxa-card,.sxb-hero,.sxb-panel{animation:none!important;}}
 
   /* ===== Analisar Sistema: radar de carregamento ===== */
@@ -10155,7 +10182,84 @@ async function sxaAudit(inv, H){
   const done = cats.reduce((a, c) => a + c.done, 0), pending = cats.reduce((a, c) => a + c.pending, 0);
   return { cats, verified:done + pending, done, pending, unknown };
 }
-function sxaBuild(H, P, reg){
+// ---------- Modos da Análise: Gamer (jogo ou geral) e Trabalho (perfis) ----------
+const SXA_STEAM_NAMES = { 'grandtheftautov':271590, 'gtav':271590, 'reddeadredemption2':1174180, 'thewitcher3wildhunt':292030, 'cyberpunk2077':1091500, 'eldenring':1245620, 'rocketleague':252950, 'rust':252490, 'left4dead2':550, 'teamfortress2':440, 'garrysmod':4000, 'terraria':105600, 'stardewvalley':413150, 'baldursgate3':1086940, 'overwatch2':2357570, 'destiny2':1085660, 'warframe':230410, 'pathofexile':238960, 'helldivers2':553850, 'palworld':1623730, 'deadbydaylight':381210, 'seaofthieves':1172620, 'nomanssky':275850, 'forzahorizon5':1551360, 'hollowknight':367520, 'fallguys':1097150, 'phasmophobia':739630, 'valheim':892970, 'lethalcompany':1966720 };
+const sxaNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const sxaSteamImg = id => `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`;
+function sxaCoverUrl(title, o){
+  if(o && o.customImg) return o.customImg;
+  const id = (o && o.steam) || SXA_STEAM_NAMES[sxaNorm(title)];
+  return id ? sxaSteamImg(id) : '';
+}
+function sxaTile(title){
+  let h = 0; for(let i = 0; i < title.length; i++){ h = (h * 31 + title.charCodeAt(i)) >>> 0; }
+  const P = [['#9b7bff','#5a3fd6'], ['#86efac','#16a34a'], ['#fca5a5','#b91c1c'], ['#7dd3fc','#0284c7'], ['#fcd34d','#d97706'], ['#f9a8d4','#db2777'], ['#5eead4','#0d9488'], ['#c4b1ff','#7c3aed']], c = P[h % P.length];
+  const ini = ppEsc(title.trim().charAt(0).toUpperCase());
+  return `<svg viewBox="0 0 24 24"><defs><linearGradient id="sxt${h}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#sxt${h})"/><text x="12" y="16.2" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif">${ini}</text></svg>`;
+}
+function sxaCoverHTML(g, cls){
+  const u = g.cover, fb = sxaTile(g.title);
+  return `<span class="sxg-cv ${cls || ''}">${u ? `<img src="${ppEsc(u)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : ''}<span class="sxg-fb" style="${u ? 'display:none' : ''}"><i>${fb}</i><b>${ppEsc(g.title)}</b></span></span>`;
+}
+async function sxaLoadGames(inv){
+  if(SXA.games) return SXA.games;
+  const list = (DATA.games.items || []).map(it => ({ key:it.id, title:it.title, group:it.group, cover:sxaCoverUrl(it.title, it), catItem:it, installed:false, exe:'', source:'' }));
+  let inst = []; try{ inst = ppArr(await inv('scan_installed_games')); }catch(e){}
+  inst.forEach(g => {
+    const k = sxaNorm(g.name);
+    const hit = list.find(c => { const t = sxaNorm(c.title); return t === k || (k.length >= 6 && t.length >= 6 && (t.startsWith(k) || k.startsWith(t))); });
+    if(hit){ hit.installed = true; hit.exe = g.exe_path; hit.source = g.source; if(!hit.cover && g.appid) hit.cover = sxaSteamImg(g.appid); }
+    else list.push({ key:'i:' + g.exe_path, title:g.name, group:'Instalado', cover:g.appid ? sxaSteamImg(g.appid) : sxaCoverUrl(g.name), catItem:null, installed:true, exe:g.exe_path, source:g.source });
+  });
+  list.sort((a, b) => (b.installed - a.installed) || a.title.localeCompare(b.title, 'pt-BR'));
+  SXA.games = list; return list;
+}
+async function sxaEvalCmdItems(inv, items){
+  const rows = [];
+  items.forEach(x => { if(!x.cmd) return; const parsed = audParse(x.cmd); parsed.checks = parsed.checks.filter(c => c.kind === 'reg'); if(parsed.checks.length) rows.push({ x, parsed }); });
+  const out = new Map(); if(!rows.length) return out;
+  const regE = new Map();
+  rows.forEach(r => r.parsed.checks.forEach(c => { c.id = (c.key + '|' + c.name).toLowerCase(); regE.set(c.id, { id:c.id, key:c.key, name:c.name }); }));
+  const res = await inv('audit_registry', { entries:[...regE.values()] });
+  const regMap = new Map(ppArr(res).map(r => [r.id, r]));
+  rows.forEach(r => { const ev = audEval(r.parsed, regMap, new Map()); if(ev.status === 'done') out.set(r.x.key, 'done'); else if(ev.status !== 'unknown') out.set(r.x.key, 'pending'); });
+  return out;
+}
+const SXA_CTX = { video:'pra editar vídeo', design:'pra trabalhar com design', dev:'pra programar', stream:'pra fazer stream', office:'pro escritório', general:'pro dia a dia' };
+function sxaModeInfo(mode){
+  if(!mode || mode.type === 'general') return { tag:'Somente leitura', ctx:'', label:'' };
+  if(mode.type === 'gamer') return { tag:'Modo Gamer' + (mode.game ? ' · ' + mode.game.title : ' · todos os jogos'), ctx:mode.game ? 'pra ' + mode.game.title : 'pra jogar', label:'Ajustes do Modo Gamer' };
+  const pr = WORK_PROFILES.find(x => x.key === mode.profile) || WORK_PROFILES[0];
+  return { tag:'Modo Trabalho · ' + pr.name, ctx:SXA_CTX[pr.key] || '', label:'Ajustes do Modo Trabalho' };
+}
+function sxaFindings(mode, H, P){
+  const out = [], add = (s, t, d) => out.push({ s, t, d });
+  if(!H) return out;
+  const mods = ppArr(H.ram && H.ram.modules), ramGB = mods.reduce((a, m) => a + (Number(m.GB) || 0), 0) || (P && P.ramTotalMB ? Math.round(P.ramTotalMB / 1024) : 0);
+  const gpus = ppArr(H.gpus).filter(g => g && g.Name).map(g => ({ g, m:sxaGpuMeta(g.Name) })).sort((a, b) => (a.m.integrated ? 1 : 0) - (b.m.integrated ? 1 : 0));
+  const gp = gpus[0], vram = gp ? Number(gp.g.VramGB) || 0 : 0, cores = Number(H.cpu && H.cpu.NumberOfCores) || 0;
+  const disks = ppArr(H.disks), sys = disks.find(x => x.IsSystem === true) || disks[0], nv = sys && /nvme/i.test(String(sys.BusType || '')), ssd = sys && (nv || /ssd/i.test(String(sys.MediaType || ''))), hdd = sys && !ssd && /hdd/i.test(String(sys.MediaType || ''));
+  const hz = gp ? Number(gp.g.CurrentRefreshRate) || 0 : 0;
+  const t = mode && mode.type === 'work' ? mode.profile : 'gamer';
+  const ramNeed = { gamer:16, video:32, design:16, dev:16, stream:16, office:8, general:8 }[t] || 8;
+  if(ramGB){ if(ramGB < ramNeed) add(ramGB < ramNeed / 2 ? 'bad' : 'warn', `${ramGB} GB de RAM é pouco pra esse uso`, `O ideal hoje é ${ramNeed} GB ou mais. Com pouca RAM o Windows começa a usar o disco e tudo fica lento.`); else add('ok', `${ramGB} GB de RAM é o suficiente`, ''); }
+  if(t === 'gamer' || t === 'video' || t === 'stream' || t === 'design'){
+    const need = t === 'design' ? 4 : t === 'video' ? 6 : 6;
+    if(gp && !gp.m.integrated && vram){ if(vram < need) add('warn', `${vram} GB de VRAM podem ficar curtos`, `Pra esse uso o confortável é ${need} GB ou mais de memória de vídeo.`); else add('ok', `${vram} GB de VRAM dão conta`, ''); }
+    if(gp && gp.m.integrated) add('warn', 'Sem placa de vídeo dedicada', 'O vídeo integrado divide a RAM com o sistema e limita bastante esse uso.');
+  }
+  if(t === 'stream' && gp && !gp.m.integrated){
+    const enc = { nvidia:'NVENC (NVIDIA)', amd:'AMF (AMD)', intel:'Quick Sync (Intel)' }[gp.m.vendor];
+    if(enc) add('ok', `Encoder de hardware: ${enc}`, 'Dá pra transmitir sem pesar tanto na CPU.');
+  }
+  if(cores){ const cneed = { gamer:6, video:8, design:6, dev:6, stream:6, office:4, general:4 }[t] || 4; if(cores < cneed) add('info', `${cores} núcleos de CPU`, `Pra esse uso, ${cneed} ou mais ajudam bastante.`); else add('ok', `${cores} núcleos de CPU`, ''); }
+  if(sys){ if(hdd) add('warn', 'Windows em HD mecânico', 'Num SSD o sistema, os programas e o cache abrem muito mais rápido.'); else if(ssd) add('ok', nv ? 'Windows em SSD NVMe' : 'Windows em SSD', ''); }
+  if(t === 'gamer' && hz){ if(hz >= 100) add('ok', `Tela em ${hz} Hz`, 'Pra aproveitar, confira se o jogo está rodando com FPS perto disso.'); else add('info', `Tela em ${hz} Hz`, 'Se o monitor aceita mais, ative nas configurações de vídeo do Windows.'); }
+  return out;
+}
+function sxaBuild(H, P, reg, ctx){
+  ctx = ctx || {};
+  const mode = ctx.mode || { type:'general' }, isMode = mode.type !== 'general';
   if(!H && !P) return null;
   const oldPP = PP.data, oldPF = PERF.data;
   let A = null;
@@ -10168,11 +10272,13 @@ function sxaBuild(H, P, reg){
     const st = areas.find(x => x.id === 'start');
     if(st){ const su = A.startup.length, sd = A.startupDisp.length; st.label = 'Inicialização'; st.score = clamp(100 - Math.max(0, su - 6) * 4 - Math.min(24, sd * 6)); st.why = `${su} programa${su === 1 ? '' : 's'} abrem com o Windows${sd ? ` · ${sd} dispensáve${sd > 1 ? 'is' : 'l'}` : ''}`; }
   }
-  if(reg && reg.verified > 0) areas.push({ id:'reg', label:'Ajustes do Windows', w:15, score:clamp(reg.done / reg.verified * 100), why:`${reg.done} de ${reg.verified} ajustes de desempenho já estão ativados` });
+  const mc = ctx.modeCat;
+  if(isMode && mc && (mc.done + mc.pending) > 0) areas.push({ id:'reg', label:'Ajustes do modo', w:15, score:clamp(mc.done / (mc.done + mc.pending) * 100), why:`${mc.done} de ${mc.done + mc.pending} ajustes do modo já estão ativados` });
+  else if(!isMode && reg && reg.verified > 0) areas.push({ id:'reg', label:'Ajustes do Windows', w:15, score:clamp(reg.done / reg.verified * 100), why:`${reg.done} de ${reg.verified} ajustes de desempenho já estão ativados` });
   const sumW = areas.reduce((a, x) => a + x.w, 0), overall = sumW ? Math.round(areas.reduce((a, x) => a + x.score * x.w, 0) / sumW) : null;
   let an = null; try{ an = H ? ppAnalyze(H) : null; }catch(e){ an = null; }
   const pb = H ? sxaParts(H, an) : { parts:[], bal:null };
-  return { H, P, A, areas, overall, reg, parts:pb.parts, bal:pb.bal, ts:new Date() };
+  return { H, P, A, areas, overall, reg, parts:pb.parts, bal:pb.bal, ts:new Date(), mode, modeCat:mc || null, findings:isMode ? sxaFindings(mode, H, P) : [], gameRep:ctx.gameRep || null, gameStat:ctx.gameStat || null, gamesStat:ctx.gamesStat || null, games:ctx.games || [] };
 }
 function sxaLoadHTML(steps){
   return `<div class="sxa-load"><div class="dgl"><div class="fx-hud rd"><div class="rd-stage">${rdRadarInner()}</div></div>
@@ -10195,13 +10301,14 @@ function sxaLoadCtl(root, n){
 function sxaEnsure(){
   let ov = document.getElementById('sxaOv'); if(ov) return ov;
   ov = document.createElement('div'); ov.className = 'sxa-ov'; ov.id = 'sxaOv'; ov.hidden = true;
-  ov.innerHTML = `<div class="sxa-card"><div class="sxa-top"><div><b>Análise do Sistema</b><span class="s" id="sxaSub"></span></div><div class="sxa-top-r"><button class="sxa-btn" id="sxaAgain" hidden>Analisar de novo</button><button class="sxa-btn sxa-x" id="sxaClose" aria-label="Fechar">×</button></div></div><div class="sxa-body" id="sxaBody"></div></div>`;
+  ov.innerHTML = `<div class="sxa-card"><div class="sxa-top"><div><b>Análise do Sistema</b><span class="s" id="sxaSub"></span></div><div class="sxa-top-r"><button class="sxa-btn" id="sxaMode" hidden>Trocar modo</button><button class="sxa-btn" id="sxaAgain" hidden>Analisar de novo</button><button class="sxa-btn sxa-x" id="sxaClose" aria-label="Fechar">×</button></div></div><div class="sxa-body" id="sxaBody"></div></div>`;
   document.body.appendChild(ov);
   const close = () => { ov.hidden = true; };
   ov.querySelector('#sxaClose').onclick = close;
   ov.addEventListener('mousedown', e => { if(e.target === ov) close(); });
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !ov.hidden) close(); });
-  ov.querySelector('#sxaAgain').onclick = () => sxaRun();
+  ov.querySelector('#sxaAgain').onclick = () => sxaRun(SXA.mode);
+  ov.querySelector('#sxaMode').onclick = () => { if(!SXA.running) sxaLauncher(); };
   return ov;
 }
 function sxaAnimate(el){
@@ -10217,7 +10324,8 @@ function sxaAnimate(el){
 }
 const sxaPlain = h => String(h || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 const sxaShort = (h, n) => { const t = sxaPlain(h); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
-function sxaNoteHTML(n){ return `<div class="sxb-note ${ppEsc(n.s)}"><i></i><div><b>${ppEsc(n.t)}</b><span>${ppEsc(sxaShort(n.d, 170))}</span></div></div>`; }
+function sxaNoteHTML(n){ return `<div class="sxb-note ${ppEsc(n.s)}"><i></i><div><b>${ppEsc(n.t)}</b>${n.d ? `<span>${ppEsc(sxaShort(n.d, 170))}</span>` : ''}</div></div>`; }
+const SXA_WARN_SVG = '<svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.1"/></svg>';
 function sxaPanelAreas(d){
   const col = x => ppVerdict(x).c;
   return `<div class="sxb-ph"><div><h3>Desempenho</h3><p>Nota por área, medida agora no seu PC</p></div></div>
@@ -10241,33 +10349,63 @@ function sxaPanelLoad(d){
     <p class="sxb-k" style="margin:18px 0 8px">Abrem junto com o Windows: ${A.startup.length}</p>
     ${sd.length ? `<div class="sxb-pills">${sd.slice(0, 16).map(n => `<i>${ppEsc(n)}</i>`).join('')}</div>` : '<p class="sxb-d">Nenhum dispensável na inicialização.</p>'}`;
 }
-function sxaPanelReg(d, cid){
-  const c = d.reg.cats.find(x => x.id === cid); if(!c) return '';
-  const tot = c.done + c.pending, full = c.pending === 0;
+function sxaPanelRegCat(c, extra){
+  if(!c) return '';
+  const tot = c.done + c.pending, full = c.pending === 0 && tot > 0;
   return `<div class="sxb-ph"><div><h3>${ppEsc(c.label)}</h3><p>${c.done} de ${tot} ativados no seu Windows</p></div>
     <div class="sxb-ph-r">${full ? '<span class="sxb-pill ok">Categoria completa</span>' : ''}<div class="sxa-seg" id="sxaSeg"><button class="on" data-f="all">Todos</button><button data-f="pending">Não ativados</button><button data-f="done">Ativados</button></div></div></div>
-    <div class="sxa-regs" id="sxaRegs" data-f="all">${c.items.map(x => `<div class="sxb-row sxa-rg ${x.status}"><div class="sxb-tile ${x.status === 'done' ? 'ok' : 'bad'}">${x.status === 'done' ? DET_OK_SVG : '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>'}</div><div><p class="sxb-t">${ppEsc(x.title)}</p>${x.desc ? `<p class="sxb-d">${ppEsc(x.desc)}</p>` : ''}${x.status === 'pending' && x.now ? `<p class="sxb-n">hoje → ideal: ${ppEsc(x.now)}</p>` : ''}</div><span class="sxb-pill ${x.status === 'done' ? 'ok' : 'no'}">${x.status === 'done' ? 'Ativado' : 'Não ativado'}</span></div>`).join('')}</div>`;
+    <div class="sxa-regs" id="sxaRegs" data-f="all">${c.items.map(x => `<div class="sxb-row sxa-rg ${x.status}"><div class="sxb-tile ${x.status === 'done' ? 'ok' : 'bad'}">${x.status === 'done' ? DET_OK_SVG : '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>'}</div><div><p class="sxb-t">${ppEsc(x.title)}</p>${x.desc ? `<p class="sxb-d">${ppEsc(x.desc)}</p>` : ''}${x.status === 'pending' && x.now ? `<p class="sxb-n">hoje → ideal: ${ppEsc(x.now)}</p>` : ''}</div><span class="sxb-pill ${x.status === 'done' ? 'ok' : 'no'}">${x.status === 'done' ? 'Ativado' : 'Não ativado'}</span></div>`).join('')}</div>${extra || ''}`;
+}
+function sxaPanelReg(d, cid){ return sxaPanelRegCat(d.reg.cats.find(x => x.id === cid)); }
+function sxaPanelMode(d){
+  const miss = d.modeMissing || 0;
+  return sxaPanelRegCat(d.modeCat, miss ? `<p class="sxa-foot" style="text-align:left">Mais ${miss} ajuste${miss > 1 ? 's' : ''} desse modo não dá${miss > 1 ? 'm' : ''} pra verificar pelo registro (dependem de comando, arquivo ou da placa de vídeo).</p>` : '');
+}
+function sxaPanelUse(d){
+  const mi = sxaModeInfo(d.mode);
+  return `<div class="sxb-ph"><div><h3>Para o seu uso</h3><p>${ppEsc(mi.tag)}: o que o seu PC tem pra isso</p></div></div>
+    <div class="sxb-notes sxb-use">${d.findings.length ? d.findings.map(sxaNoteHTML).join('') : '<div class="sxa-empty">Sem dados do hardware pra avaliar.</div>'}</div>`;
+}
+function sxaGameStatChip(st){ return st === 'done' ? '<span class="sxb-pill ok">Prioridade alta ativa</span>' : st === 'pending' ? '<span class="sxb-pill no">Prioridade alta não ativa</span>' : ''; }
+function sxaPanelGame(d){
+  const g = d.mode.game, rep = d.gameRep, st = d.gameStat;
+  const checks = rep && Array.isArray(rep.checks) ? rep.checks.filter(c => !SXA_HIDE_DIAG.includes(c.label)) : [];
+  const where = g.installed ? `Instalado${g.source ? ' · ' + g.source : ''}` : 'Não instalado neste PC';
+  return `<div class="sxg-hero">${sxaCoverHTML(g, 'big')}<div><h3>${ppEsc(g.title)}</h3><p>${ppEsc(g.group || '')}</p><span class="sxb-pill ${g.installed ? 'ok' : 'no'}">${ppEsc(where)}</span></div></div>
+    ${st ? `<div class="sxb-row"><div class="sxb-tile ${st === 'done' ? 'ok' : 'bad'}">${st === 'done' ? DET_OK_SVG : SXA_WARN_SVG}</div><div><p class="sxb-t">Prioridade alta de CPU pro jogo</p><p class="sxb-d">${st === 'done' ? 'O Windows já dá prioridade alta pra esse jogo.' : 'O jogo roda com a prioridade normal do Windows.'}</p></div>${sxaGameStatChip(st)}</div>` : ''}
+    ${checks.map(c => { const k = c.status === 'ok' ? 'ok' : c.status === 'bad' ? 'bad' : 'warn'; const dt = String(c.detail ?? '').split('||')[0]; return `<div class="sxb-row"><div class="sxb-tile ${k}">${k === 'ok' ? DET_OK_SVG : SXA_WARN_SVG}</div><div><p class="sxb-t">${ppEsc(c.label)}</p>${dt ? `<p class="sxb-d">${ppEsc(sxaShort(dt, 200))}</p>` : ''}</div><span class="sxb-pill ${k === 'ok' ? 'ok' : k === 'bad' ? 'no' : 'warn'}">${k === 'ok' ? 'OK' : k === 'bad' ? 'Crítico' : 'Atenção'}</span></div>`; }).join('')}
+    ${!g.installed ? '<div class="sxa-empty">Instale o jogo pra analisar o que roda nele. O resto da análise vale pro PC todo.</div>' : ''}`;
+}
+function sxaPanelGames(d){
+  const inst = d.games.filter(g => g.installed);
+  return `<div class="sxb-ph"><div><h3>Seus jogos</h3><p>${inst.length ? inst.length + ' jogo' + (inst.length > 1 ? 's' : '') + ' encontrado' + (inst.length > 1 ? 's' : '') + ' (Steam, Epic, Ubisoft e Rockstar)' : 'Jogos instalados neste PC'}</p></div></div>
+    ${inst.length ? `<div class="sxg-grid">${inst.map(g => `<div class="sxg-card static">${sxaCoverHTML(g)}<div class="sxg-meta"><b>${ppEsc(g.title)}</b>${sxaGameStatChip(d.gamesStat && d.gamesStat.get(g.key)) || `<span>${ppEsc(g.source || 'Instalado')}</span>`}</div></div>`).join('')}</div>` : '<div class="sxa-empty">Não encontrei jogos instalados (Steam, Epic, Ubisoft ou Rockstar).</div>'}`;
 }
 function sxaRender(d){
   const body = document.getElementById('sxaBody'); if(!body) return;
-  const v = d.overall !== null ? ppVerdict(d.overall) : { t:'Sem nota', c:'var(--accent)' }, R = d.reg;
+  const v = d.overall !== null ? ppVerdict(d.overall) : { t:'Sem nota', c:'var(--accent)' }, R = d.reg, mi = sxaModeInfo(d.mode), isMode = d.mode && d.mode.type !== 'general';
   const loss = d.areas.map(x => ({ ...x, loss:(100 - x.score) * x.w })).sort((a, b) => b.loss - a.loss).filter(x => x.score < 85);
   const sub = !d.areas.length ? 'Não consegui medir o desempenho agora, mas as peças e os ajustes estão ao lado.'
     : loss.length ? `O que mais pesa: <b>${ppEsc(loss[0].label)}</b> (${loss[0].score}/100)${loss[1] ? ` e <b>${ppEsc(loss[1].label)}</b> (${loss[1].score}/100)` : ''}.`
     : 'Nada pesando de forma relevante agora.';
   const cpuN = d.H && d.H.cpu && d.H.cpu.Name ? ppCleanCpu(d.H.cpu.Name) || d.H.cpu.Name : '';
   const g0 = d.parts.find(p => p.k === 'gpu'), spec = [cpuN, g0 && g0.name].filter(Boolean);
-  const attn = d.parts.reduce((a, p) => a + p.notes.filter(n => n.s === 'warn' || n.s === 'bad').length, 0) + (d.bal && (d.bal.s === 'warn' || d.bal.s === 'bad') ? 1 : 0);
+  const attn = d.parts.reduce((a, p) => a + p.notes.filter(n => n.s === 'warn' || n.s === 'bad').length, 0) + (d.bal && (d.bal.s === 'warn' || d.bal.s === 'bad') ? 1 : 0) + d.findings.filter(n => n.s === 'warn' || n.s === 'bad').length;
+  const cnt = isMode ? (d.modeCat ? { done:d.modeCat.done, pending:d.modeCat.pending, ok:(d.modeCat.done + d.modeCat.pending) > 0 } : { ok:false }) : (R && R.verified ? { done:R.done, pending:R.pending, ok:true } : { ok:false });
   const hero = `<section class="sxb-hero" style="--sc:${v.c}">
     <div class="sxb-ring"><svg viewBox="0 0 156 156"><circle class="t" cx="78" cy="78" r="65"/><circle class="p" id="sxaRingP" data-v="${d.overall || 0}" cx="78" cy="78" r="65"/></svg><div class="sxb-ring-n"><b data-count="${d.overall || 0}">0</b><span>${d.overall !== null ? 'DESEMPENHO' : ''}</span></div></div>
-    <div class="sxb-hero-main"><span class="sxb-tag">Somente leitura</span><h2>Seu PC está <em>${ppEsc(v.t)}</em></h2>
+    <div class="sxb-hero-main"><span class="sxb-tag">${ppEsc(mi.tag)}</span><h2>Seu PC está <em>${ppEsc(v.t)}</em>${mi.ctx ? ' ' + ppEsc(mi.ctx) : ''}</h2>
       <p class="sxb-sub">${sub}</p>${spec.length ? `<p class="sxb-spec">Analisado para ${spec.map(s => `<b>${ppEsc(s)}</b>`).join(' e ')}. Nada foi alterado.</p>` : ''}
       <div class="sxb-chips">${d.areas.map(x => `<span class="sxb-chip"><i style="background:${ppVerdict(x.score).c}"></i>${ppEsc(x.label)}<b>${x.score}</b></span>`).join('')}</div></div>
-    <div class="sxb-stats">${R && R.verified ? `<p><i class="g"></i><b data-count="${R.done}">0</b><span>ativados</span></p><p><i class="r"></i><b data-count="${R.pending}">0</b><span>não ativados</span></p>` : ''}<p><i class="a"></i><b data-count="${attn}">0</b><span>pontos de atenção</span></p></div></section>`;
-  const nav = [{ id:'areas', g:'Visão geral', label:'Desempenho', meta:d.overall !== null ? d.overall + '/100' : '', pct:d.overall }];
+    <div class="sxb-stats">${cnt.ok ? `<p><i class="g"></i><b data-count="${cnt.done}">0</b><span>ativados</span></p><p><i class="r"></i><b data-count="${cnt.pending}">0</b><span>não ativados</span></p>` : ''}<p><i class="a"></i><b data-count="${attn}">0</b><span>pontos de atenção</span></p></div></section>`;
+  const nav = [];
+  if(isMode) nav.push({ id:'use', g:'Visão geral', label:'Para o seu uso', meta:'', pct:null });
+  nav.push({ id:'areas', g:'Visão geral', label:'Desempenho', meta:d.overall !== null ? d.overall + '/100' : '', pct:d.overall });
   if(d.parts.length) nav.push({ id:'parts', g:'Visão geral', label:'Suas peças', meta:String(d.parts.length), pct:null });
   if(d.A) nav.push({ id:'load', g:'Visão geral', label:'Carga agora', meta:'', pct:null });
-  if(R && R.verified) R.cats.forEach(c => nav.push({ id:'reg:' + c.id, g:'Registro do Windows', label:c.label, meta:`${c.done}/${c.done + c.pending}`, pct:Math.round(c.done / (c.done + c.pending) * 100), full:c.pending === 0 }));
+  if(d.mode && d.mode.type === 'gamer'){ if(d.mode.game) nav.push({ id:'game', g:'Jogos', label:'Seu jogo', meta:'', pct:null }); else nav.push({ id:'games', g:'Jogos', label:'Seus jogos', meta:String(d.games.filter(x => x.installed).length), pct:null }); }
+  if(isMode){ if(d.modeCat) nav.push({ id:'mode', g:'Registro do Windows', label:'Ajustes do modo', meta:`${d.modeCat.done}/${d.modeCat.done + d.modeCat.pending}`, pct:(d.modeCat.done + d.modeCat.pending) ? Math.round(d.modeCat.done / (d.modeCat.done + d.modeCat.pending) * 100) : 0, full:d.modeCat.pending === 0 }); }
+  else if(R && R.verified) R.cats.forEach(c => nav.push({ id:'reg:' + c.id, g:'Registro do Windows', label:c.label, meta:`${c.done}/${c.done + c.pending}`, pct:Math.round(c.done / (c.done + c.pending) * 100), full:c.pending === 0 }));
   let lastG = '';
   const rail = nav.map(n => { const h = n.g !== lastG ? `<h5>${n.g}</h5>` : ''; lastG = n.g; return h + `<button class="sxb-nav" data-p="${ppEsc(n.id)}"><b>${ppEsc(n.label)}</b><em>${ppEsc(n.meta)}</em>${n.pct !== null ? `<span class="bar"><u class="${n.full ? 'full' : ''}" data-w="${n.pct}"></u></span>` : ''}</button>`; }).join('');
   body.innerHTML = `${hero}<div class="sxb-main"><nav class="sxb-rail">${rail}</nav><section class="sxb-panel" id="sxbPanel"></section></div>
@@ -10276,7 +10414,7 @@ function sxaRender(d){
   const show = id => {
     body.querySelectorAll('.sxb-nav').forEach(b => b.classList.toggle('on', b.dataset.p === id));
     panel.classList.remove('in'); void panel.offsetWidth;
-    panel.innerHTML = id === 'areas' ? sxaPanelAreas(d) : id === 'parts' ? sxaPanelParts(d) : id === 'load' ? sxaPanelLoad(d) : sxaPanelReg(d, id.slice(4));
+    panel.innerHTML = id === 'areas' ? sxaPanelAreas(d) : id === 'parts' ? sxaPanelParts(d) : id === 'load' ? sxaPanelLoad(d) : id === 'use' ? sxaPanelUse(d) : id === 'game' ? sxaPanelGame(d) : id === 'games' ? sxaPanelGames(d) : id === 'mode' ? sxaPanelMode(d) : sxaPanelReg(d, id.slice(4));
     panel.classList.add('in');
     const seg = panel.querySelector('#sxaSeg'), regs = panel.querySelector('#sxaRegs');
     if(seg && regs) seg.querySelectorAll('button').forEach(b => { b.onclick = () => { seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); regs.dataset.f = b.dataset.f; }; });
@@ -10284,31 +10422,96 @@ function sxaRender(d){
   };
   body.querySelectorAll('.sxb-nav').forEach(b => { b.onclick = () => show(b.dataset.p); });
   body.scrollTop = 0;
-  show(nav[0].id);
+  show(d.mode && d.mode.type === 'gamer' && d.mode.game ? 'game' : nav[0].id);
   sxaAnimate(body.querySelector('.sxb-hero')); sxaAnimate(body.querySelector('.sxb-rail'));
 }
-async function sxaRun(){
+// ----- escolha de modo -----
+function sxaHead(sub, showMode){
+  const ov = sxaEnsure();
+  ov.hidden = false;
+  ov.querySelector('#sxaSub').textContent = sub;
+  ov.querySelector('#sxaAgain').hidden = true;
+  ov.querySelector('#sxaMode').hidden = !showMode;
+  return ov.querySelector('#sxaBody');
+}
+function sxaLauncher(){
+  const body = sxaHead('Escolha o que analisar', false);
+  body.innerHTML = `<div class="sxm"><h2>O que você quer analisar?</h2><p>A análise só lê o seu PC. Nada é alterado.</p>
+    <div class="sxm-grid">
+      <button class="sxm-card" data-m="general"><span class="sxm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span><b>Análise completa</b><em>Nota geral, peças, carga e todos os ajustes do registro do Windows.</em></button>
+      <button class="sxm-card gamer" data-m="gamer"><span class="sxm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.8" r=".9" fill="currentColor"/></svg></span><b>Modo Gamer</b><em>Como o seu PC está pra jogar. Escolha um jogo ou analise todos os que você tem.</em></button>
+      <button class="sxm-card work" data-m="work"><span class="sxm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg></span><b>Modo Trabalho</b><em>Equilíbrio entre desempenho e produtividade: vídeo, design, programação, streamer, escritório ou uso geral.</em></button>
+    </div></div>`;
+  body.querySelectorAll('.sxm-card').forEach(c => { c.onclick = () => { const m = c.dataset.m; if(m === 'general') sxaRun({ type:'general' }); else if(m === 'gamer') sxaGamePicker(); else sxaWorkPicker(); }; });
+}
+function sxaWorkPicker(){
+  const body = sxaHead('Modo Trabalho', true);
+  body.innerHTML = `<div class="sxm"><h2>Qual é o seu uso?</h2><p>Cada perfil avalia o PC pro que importa nele, sem sacrificar a produtividade.</p>
+    <div class="sxm-list">${WORK_PROFILES.map(pr => `<button class="sxm-row" data-k="${pr.key}"><span><b>${ppEsc(pr.name)}</b><em>${ppEsc(pr.desc)}</em></span><i>Analisar</i></button>`).join('')}</div></div>`;
+  body.querySelectorAll('.sxm-row').forEach(r => { r.onclick = () => sxaRun({ type:'work', profile:r.dataset.k }); });
+}
+async function sxaGamePicker(){
+  const body = sxaHead('Modo Gamer', true);
+  body.innerHTML = '<div class="sxm"><h2>Qual jogo?</h2><p>Carregando os seus jogos…</p></div>';
+  const inv = window.__TAURI__ && window.__TAURI__.core.invoke ? window.__TAURI__.core.invoke : async () => [];
+  let games = []; try{ games = await sxaLoadGames(inv); }catch(e){ games = []; }
+  if(document.getElementById('sxaBody') !== body || !body.querySelector('.sxm')) return;
+  const inst = games.filter(g => g.installed), mosaic = (inst.length ? inst : games).slice(0, 5);
+  body.innerHTML = `<div class="sxm"><h2>Qual jogo?</h2><p>Escolha o jogo que você quer analisar ou veja todos de uma vez.</p>
+    <button class="sxg-feature" data-k="__all"><span class="sxg-mos">${mosaic.map(g => sxaCoverHTML(g)).join('')}</span><span class="sxg-ft"><b>Games em geral</b><em>${inst.length ? `Analisa o PC pra jogar e mostra os ${inst.length} jogos instalados com a capa de cada um.` : 'Analisa o PC pra jogar de forma geral.'}</em></span><i>Analisar</i></button>
+    <input class="sxg-search" id="sxgSearch" placeholder="Buscar jogo" autocomplete="off">
+    <div class="sxg-grid" id="sxgGrid">${games.map(g => `<button class="sxg-card" data-k="${ppEsc(g.key)}" data-t="${ppEsc(g.title.toLowerCase())}"><span class="sxg-wrap">${sxaCoverHTML(g)}${g.installed ? '<em class="sxg-badge">Instalado</em>' : ''}</span><span class="sxg-meta"><b>${ppEsc(g.title)}</b><span>${ppEsc(g.group || '')}</span></span></button>`).join('')}</div></div>`;
+  body.querySelector('.sxg-feature').onclick = () => sxaRun({ type:'gamer', game:null });
+  body.querySelectorAll('#sxgGrid .sxg-card').forEach(c => { c.onclick = () => { const g = games.find(x => x.key === c.dataset.k); if(g) sxaRun({ type:'gamer', game:g }); }; });
+  const q = body.querySelector('#sxgSearch');
+  q.oninput = () => { const t = q.value.trim().toLowerCase(); body.querySelectorAll('#sxgGrid .sxg-card').forEach(c => { c.style.display = !t || c.dataset.t.includes(t) ? '' : 'none'; }); };
+}
+async function sxaRun(mode){
   if(SXA.running) return;
+  mode = mode || SXA.mode || { type:'general' }; SXA.mode = mode;
   SXA.running = true;
-  const ov = sxaEnsure(), body = ov.querySelector('#sxaBody'), again = ov.querySelector('#sxaAgain'), sub = ov.querySelector('#sxaSub');
-  ov.hidden = false; again.hidden = true; sub.textContent = 'Lendo peças, carga e registro do Windows';
-  const steps = ['Identificando as peças (CPU, GPU, RAM, discos)', 'Medindo a carga real do PC (uns 3 s)', 'Lendo o registro do Windows', 'Montando a sua análise'];
+  const mi = sxaModeInfo(mode), g = mode.type === 'gamer' ? mode.game : null;
+  const body = sxaHead(mode.type === 'general' ? 'Lendo peças, carga e registro do Windows' : mi.tag, mode.type !== 'general');
+  const steps = ['Identificando as peças (CPU, GPU, RAM, discos)', 'Medindo a carga real do PC (uns 3 s)', 'Lendo o registro do Windows'];
+  if(mode.type === 'gamer') steps.push(g ? (g.installed ? 'Checando o jogo' : 'Conferindo o jogo') : 'Procurando seus jogos');
+  steps.push('Montando a sua análise');
   body.innerHTML = sxaLoadHTML(steps);
+  const ov = document.getElementById('sxaOv');
   try{
-    if(!window.__TAURI__){ body.innerHTML = '<div class="sxa-load"><div class="sxa-empty">A análise roda comandos reais do Windows e só funciona no app instalado.</div></div>'; sub.textContent = 'Disponível só no app instalado'; return; }
+    if(!window.__TAURI__){ body.innerHTML = '<div class="sxa-load"><div class="sxa-empty">A análise roda comandos reais do Windows e só funciona no app instalado.</div></div>'; ov.querySelector('#sxaSub').textContent = 'Disponível só no app instalado'; return; }
     const inv = window.__TAURI__.core.invoke, L = sxaLoadCtl(body, steps.length);
-    let H = null, P = null;
-    L.start(0); try{ H = await inv('profile_scan'); }catch(e){} await L.done(0);
-    L.start(1); try{ P = await inv('perf_scan'); }catch(e){} await L.done(1);
-    L.start(2); const reg = await sxaAudit(inv, H).catch(() => null); await L.done(2);
-    L.start(3); const data = sxaBuild(H, P, reg); await L.done(3);
-    if(!data){ body.innerHTML = '<div class="sxa-load"><div class="sxa-empty">Não consegui ler o hardware nem a carga do PC agora. Tente de novo.</div></div>'; sub.textContent = 'Não foi possível analisar'; again.hidden = false; return; }
-    SXA.data = data; sub.textContent = 'Resultado da leitura do seu PC'; again.hidden = false;
+    let H = null, P = null, i = 0;
+    L.start(i); try{ H = await inv('profile_scan'); }catch(e){} await L.done(i++);
+    L.start(i); try{ P = await inv('perf_scan'); }catch(e){} await L.done(i++);
+    L.start(i); const reg = await sxaAudit(inv, H).catch(() => null); await L.done(i++);
+    const ctx = { mode };
+    if(mode.type === 'gamer'){
+      L.start(i);
+      ctx.games = await sxaLoadGames(inv).catch(() => []);
+      if(g){
+        if(g.catItem) ctx.gameStat = (await sxaEvalCmdItems(inv, [{ key:g.key, cmd:g.catItem.cmd }]).catch(() => new Map())).get(g.key) || null;
+        if(g.installed && g.exe) ctx.gameRep = await inv('analyze_game', { exePath:g.exe }).catch(() => null);
+      } else {
+        ctx.gamesStat = await sxaEvalCmdItems(inv, ctx.games.filter(x => x.installed && x.catItem).map(x => ({ key:x.key, cmd:x.catItem.cmd }))).catch(() => new Map());
+      }
+      await L.done(i++);
+    }
+    if(mode.type !== 'general' && reg){
+      const ids = mode.type === 'gamer' ? GAMER_MODE : (WORK_PROFILES.find(x => x.key === mode.profile) || WORK_PROFILES[0]).ids, set = new Set(ids), items = [];
+      reg.cats.forEach(c => c.items.forEach(x => { if(set.has(x.id)) items.push(x); }));
+      items.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
+      ctx.modeCat = { id:'mode', label:mi.label, items, done:items.filter(x => x.status === 'done').length, pending:items.filter(x => x.status === 'pending').length };
+      ctx.modeMissing = Math.max(0, ids.length - items.length);
+    }
+    L.start(i); const data = sxaBuild(H, P, reg, ctx); if(data) data.modeMissing = ctx.modeMissing || 0; await L.done(i);
+    if(!data){ body.innerHTML = '<div class="sxa-load"><div class="sxa-empty">Não consegui ler o hardware nem a carga do PC agora. Tente de novo.</div></div>'; ov.querySelector('#sxaSub').textContent = 'Não foi possível analisar'; ov.querySelector('#sxaAgain').hidden = false; return; }
+    SXA.data = data; ov.querySelector('#sxaSub').textContent = 'Resultado da leitura do seu PC'; ov.querySelector('#sxaAgain').hidden = false; ov.querySelector('#sxaMode').hidden = false;
     sxaRender(data);
   }catch(err){
-    body.innerHTML = `<div class="sxa-load"><div class="sxa-empty">Não foi possível analisar: ${ppEsc(String(err))}</div></div>`; sub.textContent = 'Erro na análise'; again.hidden = false;
+    body.innerHTML = `<div class="sxa-load"><div class="sxa-empty">Não foi possível analisar: ${ppEsc(String(err))}</div></div>`; ov.querySelector('#sxaSub').textContent = 'Erro na análise'; ov.querySelector('#sxaAgain').hidden = false; ov.querySelector('#sxaMode').hidden = false;
   }finally{ SXA.running = false; }
 }
+function sxaOpen(){ if(!SXA.running) sxaLauncher(); else sxaEnsure().hidden = false; }
 
 document.getElementById('diagClose')?.addEventListener('click', ()=>{
   document.getElementById('diagModal').hidden = true;
@@ -10321,7 +10524,7 @@ document.getElementById('homeActAnalyze')?.addEventListener('click', ()=>{
   if (window.__TAURI__){
     window.__TAURI__.core.invoke('get_system_stats', { includeGpu: true }).then(renderHomeStats).catch(()=>{});
   }
-  sxaRun();
+  sxaOpen();
 });
 document.getElementById('homeActApplyRec2')?.addEventListener('click', ()=>{
   document.getElementById('homeActApplyRec')?.click();
@@ -12474,6 +12677,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.92', date:'29/11/2026', items:[
+    '<b>Modo Gamer e Modo Trabalho na Análise do Sistema</b>: ao clicar em Analisar Sistema você escolhe entre a análise completa, o Modo Gamer e o Modo Trabalho. No Gamer, escolhe um jogo específico ou todos os seus jogos, sempre com a capa de cada um. No Trabalho, escolhe o perfil (vídeo, design, programação, streamer, escritório ou geral) e vê o que o seu PC tem pra aquele uso. Continua só leitura.' ] },
   { v:'1.1.91', date:'29/11/2026', items:[
     '<b>Menu lateral voltou ao formato anterior</b>: tiramos a árvore com setas e as subabas, e o menu ficou como era antes, com os grupos e as abas em lista.' ] },
   { v:'1.1.88', date:'29/11/2026', items:[
