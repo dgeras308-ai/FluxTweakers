@@ -61,11 +61,13 @@
   ::-webkit-scrollbar-track{background:transparent;}
   ::-webkit-scrollbar-thumb{background:var(--border);border-radius:20px;border:2px solid transparent;background-clip:padding-box;}
   ::-webkit-scrollbar-thumb:hover{background:var(--muted2);background-clip:padding-box;}
-  html{background:transparent;overflow:hidden;}
+  :root{--win-r:18px;}
+  html{background:transparent;overflow:hidden;clip-path:inset(0 round var(--win-r));}
+  html.is-fs{clip-path:none;}
   body{
     padding:40px 0 76px 0; overflow-x:hidden; -webkit-font-smoothing:antialiased;
-    background:var(--bg); border-radius:14px; overflow-y:auto;
-    border:1px solid rgba(255,255,255,.08);
+    background:var(--bg); border-radius:var(--win-r); overflow-y:auto;
+    border:1px solid rgba(255,255,255,.06);
     height:100vh; box-sizing:border-box;
   }
   #customTitlebar{
@@ -73,21 +75,32 @@
     display:flex;align-items:center;justify-content:space-between;
     padding:0 6px 0 14px;background:rgba(255,255,255,.02);
     border-bottom:1px solid var(--border-soft);
-    border-radius:14px 14px 0 0;
+    border-radius:var(--win-r) var(--win-r) 0 0;
     -webkit-app-region:drag;user-select:none;
   }
   .titlebar-brand{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--muted);}
   .titlebar-brand svg{width:15px;height:15px;color:var(--accent);}
   .titlebar-logo-img{width:16px;height:16px;border-radius:30%;object-fit:cover;flex-shrink:0;}
-  .titlebar-controls{display:flex;gap:2px;-webkit-app-region:no-drag;}
+  .titlebar-controls{display:flex;gap:2px;padding:3px;margin-right:4px;border-radius:11px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--border));background:color-mix(in srgb,var(--accent) 5%,rgba(255,255,255,.03));box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 0 18px -10px var(--accent);-webkit-app-region:no-drag;transition:border-color .2s,box-shadow .2s;}
+  .titlebar-controls:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 0 22px -8px var(--accent);}
   .titlebar-controls button{
-    width:32px;height:28px;display:flex;align-items:center;justify-content:center;
-    background:transparent;border:none;border-radius:6px;color:var(--muted);cursor:pointer;
-    transition:background .12s,color .12s;
+    width:30px;height:24px;display:flex;align-items:center;justify-content:center;
+    background:transparent;border:none;border-radius:8px;color:var(--muted);cursor:pointer;
+    transition:background .12s,color .12s,transform .12s;
   }
+  .titlebar-controls button:active{transform:scale(.92);}
   .titlebar-controls button svg{width:11px;height:11px;}
   .titlebar-controls button:hover{background:var(--card);color:var(--text);}
   #titlebarClose:hover{background:var(--off);color:#fff;}
+
+  /* ===== Moldura da janela: borda arredondada com listra de luz (gira na GPU, sem repintar) ===== */
+  #winFrame{position:fixed;inset:0;z-index:100000;pointer-events:none;border-radius:var(--win-r);padding:2px;overflow:hidden;
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;}
+  #winFrame i{position:absolute;left:50%;top:50%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;will-change:transform;animation:frameRot 12s linear infinite;
+    background:conic-gradient(color-mix(in srgb,var(--accent) 95%,#fff) 0deg,color-mix(in srgb,var(--accent) 22%,transparent) 55deg,transparent 120deg,transparent 200deg,color-mix(in srgb,var(--accent) 22%,transparent) 265deg,color-mix(in srgb,var(--accent) 95%,#fff) 360deg);}
+  @keyframes frameRot{to{transform:rotate(360deg);}}
+  html.is-fs #winFrame{display:none;}
+  @media (prefers-reduced-motion:reduce){#winFrame i{animation:none;}}
   #bgFallback{
     position:fixed;inset:0;pointer-events:none;
     background:
@@ -3104,6 +3117,7 @@
 </style>
 </head>
 <body>
+<div id="winFrame" aria-hidden="true"><i></i></div>
 <div id="customTitlebar" data-tauri-drag-region>
   <div class="titlebar-brand" data-tauri-drag-region>
     <img src="assets/logo-mark.png" alt="" class="titlebar-logo-img" data-tauri-drag-region>
@@ -12677,6 +12691,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.93', date:'30/11/2026', items:[
+    '<b>Janela com borda mais bonita</b>: cantos mais arredondados, uma listra de luz que percorre a borda da janela e uma moldura ao redor dos botões de minimizar, tela cheia e fechar.' ] },
   { v:'1.1.92', date:'29/11/2026', items:[
     '<b>Modo Gamer e Modo Trabalho na Análise do Sistema</b>: ao clicar em Analisar Sistema você escolhe entre a análise completa, o Modo Gamer e o Modo Trabalho. No Gamer, escolhe um jogo específico ou todos os seus jogos, sempre com a capa de cada um. No Trabalho, escolhe o perfil (vídeo, design, programação, streamer, escritório ou geral) e vê o que o seu PC tem pra aquele uso. Continua só leitura.' ] },
   { v:'1.1.91', date:'29/11/2026', items:[

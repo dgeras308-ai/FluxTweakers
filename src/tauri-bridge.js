@@ -106,6 +106,7 @@ window.addEventListener('DOMContentLoaded', () => {
       async function syncMaxIcon(){
         if (!maxBtn) return;
         const isFs = await win.isFullscreen();
+        document.documentElement.classList.toggle('is-fs', !!isFs);
         maxBtn.innerHTML = isFs ? RESTORE_ICON : MAX_ICON;
         maxBtn.setAttribute('aria-label', isFs ? 'Sair da tela cheia' : 'Tela cheia');
       }
