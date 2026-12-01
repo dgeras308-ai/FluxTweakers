@@ -6441,6 +6441,61 @@ async fn cpu_stress_stop() -> Result<(), String> {
     Ok(())
 }
 
+/// Procura o id da Steam de jogos pelo nome (busca da loja da Steam), pra mostrar a capa de qualquer jogo.
+/// Devolve um objeto { "nome limpo": "appid" }. Só consulta a internet quando o front pede.
+#[tauri::command]
+async fn steam_lookup(names: Vec<String>) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<serde_json::Value, String> {
+        #[cfg(target_os = "windows")]
+        {
+            let clean: Vec<String> = names
+                .iter()
+                .take(12)
+                .map(|n| {
+                    let spaced: String = n
+                        .chars()
+                        .map(|c| if c.is_alphanumeric() || c == '-' { c } else { ' ' })
+                        .collect();
+                    let joined = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
+                    joined.chars().take(60).collect::<String>()
+                })
+                .filter(|n| !n.is_empty())
+                .collect();
+            if clean.is_empty() {
+                return Ok(serde_json::json!({}));
+            }
+            let list = clean
+                .iter()
+                .map(|n| format!("'{}'", n))
+                .collect::<Vec<_>>()
+                .join(",");
+            let script = format!(
+                "$ErrorActionPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; $out=@{{}}; foreach($n in @({list})){{ $q=[uri]::EscapeDataString($n); $r=Invoke-RestMethod -Uri ('https://store.steampowered.com/api/storesearch/?term='+$q+'&l=english&cc=us') -TimeoutSec 8; if($r.items -and $r.items.Count -gt 0){{ $out[$n]=[string]$r.items[0].id }} }}; $out | ConvertTo-Json -Compress",
+                list = list
+            );
+            let output = Command::new("powershell")
+                .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", script.as_str()])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|e| format!("Não consegui consultar a Steam: {e}"))?;
+            let text = String::from_utf8_lossy(&output.stdout).to_string();
+            let line = text
+                .lines()
+                .rev()
+                .find(|l| l.trim_start().starts_with('{'))
+                .unwrap_or("{}");
+            Ok(serde_json::from_str::<serde_json::Value>(line.trim()).unwrap_or_else(|_| serde_json::json!({})))
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = names;
+            Err("Disponível apenas no Windows".to_string())
+        }
+    })
+    .await
+    .map_err(|e| format!("Falha interna: {e}"))?
+}
+
 /// Abre um link https no navegador padrão.
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
@@ -7389,7 +7444,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));

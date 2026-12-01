@@ -2521,6 +2521,15 @@
   .sxb-notes{display:flex;flex-direction:column;gap:7px;margin-top:10px;} .sxb-note{display:flex;gap:10px;align-items:flex-start;font-size:11.8px;line-height:1.5;color:var(--muted);} .sxb-note i{flex:none;width:7px;height:7px;margin-top:6px;border-radius:50%;background:#60a5fa;} .sxb-note.warn i{background:#f59e0b;} .sxb-note.bad i{background:#ef4444;} .sxb-note.ok i{background:#22c55e;} .sxb-note b{display:block;color:var(--text);font-size:12px;}
   .sxb-pills{display:flex;flex-wrap:wrap;gap:7px;} .sxb-pills i{font-style:normal;font-size:11.5px;font-weight:700;padding:6px 12px;border-radius:99px;color:var(--text);background:var(--item-bg);border:1px solid var(--border);}
   @media (max-width:900px){.sxb-hero{grid-template-columns:1fr;text-align:center;}.sxb-ring{margin:0 auto;}.sxb-chips{justify-content:center;}.sxb-stats{border-left:0;padding-left:0;flex-direction:row;justify-content:center;flex-wrap:wrap;}.sxb-main{grid-template-columns:1fr;}.sxb-area,.sxb-proc{grid-template-columns:38px minmax(0,1fr);}.sxb-meter{display:none;}}
+  /* ===== Consultor de configurações do jogo ===== */
+  #sxaAdv{margin-top:20px;padding-top:18px;border-top:1px solid var(--border);}
+  .sxa-adv-h{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap;} .sxa-adv-h h4{margin:0 0 4px;font-size:15px;font-weight:800;color:var(--text);} .sxa-adv-h p{margin:0;max-width:520px;font-size:12px;line-height:1.55;color:var(--muted);} .sxa-adv-h p b{color:var(--text);}
+  .sxa-seg button small{display:block;font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#22c55e;margin-top:1px;}
+  .sxa-cfg{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:13px;overflow:hidden;}
+  .sxa-cfg-row{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(0,1.5fr) minmax(0,1.4fr);gap:14px;align-items:baseline;padding:10px 14px;font-size:12.5px;background:var(--item-bg);} .sxa-cfg-row+.sxa-cfg-row{border-top:1px solid var(--border-soft);}
+  .sxa-cfg-row span{color:var(--muted);font-weight:600;} .sxa-cfg-row b{color:var(--text);font-weight:700;} .sxa-cfg-row em{font-style:normal;font-size:11.3px;color:var(--muted2,var(--muted));}
+  .sxa-adv-act{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+  @media (max-width:760px){.sxa-cfg-row{grid-template-columns:1fr;gap:2px;}}
   /* ===== Análise: escolha de modo, perfis e jogos com capa ===== */
   .sxb-tile.warn{color:#f59e0b;background:color-mix(in srgb,#f59e0b 13%,transparent);} .sxb-pill.warn{color:#fbbf24;background:color-mix(in srgb,#f59e0b 11%,transparent);border-color:color-mix(in srgb,#f59e0b 30%,transparent);}
   .sxm{max-width:940px;margin:0 auto;padding:8px 0 20px;animation:sxaUp .35s cubic-bezier(.2,.8,.2,1) both;}
@@ -10197,7 +10206,7 @@ async function sxaAudit(inv, H){
   return { cats, verified:done + pending, done, pending, unknown };
 }
 // ---------- Modos da Análise: Gamer (jogo ou geral) e Trabalho (perfis) ----------
-const SXA_STEAM_NAMES = { 'grandtheftautov':271590, 'gtav':271590, 'reddeadredemption2':1174180, 'thewitcher3wildhunt':292030, 'cyberpunk2077':1091500, 'eldenring':1245620, 'rocketleague':252950, 'rust':252490, 'left4dead2':550, 'teamfortress2':440, 'garrysmod':4000, 'terraria':105600, 'stardewvalley':413150, 'baldursgate3':1086940, 'overwatch2':2357570, 'destiny2':1085660, 'warframe':230410, 'pathofexile':238960, 'helldivers2':553850, 'palworld':1623730, 'deadbydaylight':381210, 'seaofthieves':1172620, 'nomanssky':275850, 'forzahorizon5':1551360, 'hollowknight':367520, 'fallguys':1097150, 'phasmophobia':739630, 'valheim':892970, 'lethalcompany':1966720 };
+const SXA_STEAM_NAMES = { 'forzahorizon6':2483190, 'forzahorizon5':1551360, 'forzahorizon4':1293830, 'forzamotorsport':2440510, 'grandtheftautov':271590, 'gtav':271590, 'reddeadredemption2':1174180, 'thewitcher3wildhunt':292030, 'cyberpunk2077':1091500, 'eldenring':1245620, 'rocketleague':252950, 'rust':252490, 'left4dead2':550, 'teamfortress2':440, 'garrysmod':4000, 'terraria':105600, 'stardewvalley':413150, 'baldursgate3':1086940, 'overwatch2':2357570, 'destiny2':1085660, 'warframe':230410, 'pathofexile':238960, 'helldivers2':553850, 'palworld':1623730, 'deadbydaylight':381210, 'seaofthieves':1172620, 'nomanssky':275850, 'forzahorizon5':1551360, 'hollowknight':367520, 'fallguys':1097150, 'phasmophobia':739630, 'valheim':892970, 'lethalcompany':1966720 };
 const sxaNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const sxaSteamImg = id => `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`;
 function sxaCoverUrl(title, o){
@@ -10215,9 +10224,23 @@ function sxaCoverHTML(g, cls){
   const u = g.cover, fb = sxaTile(g.title);
   return `<span class="sxg-cv ${cls || ''}">${u ? `<img src="${ppEsc(u)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : ''}<span class="sxg-fb" style="${u ? 'display:none' : ''}"><i>${fb}</i><b>${ppEsc(g.title)}</b></span></span>`;
 }
+const SXA_EXTRA_GAMES = [{ title:'Forza Horizon 6', group:'Corrida', steam:2483190 }, { title:'Forza Horizon 5', group:'Corrida', steam:1551360 }, { title:'Forza Horizon 4', group:'Corrida', steam:1293830 }, { title:'Forza Motorsport', group:'Corrida', steam:2440510 }];
+const SXA_COVER_KEY = 'fx.cover.v1';
+function sxaCoverCache(){ try{ return JSON.parse(localStorage.getItem(SXA_COVER_KEY) || '{}'); }catch(e){ return {}; } }
+async function sxaResolveCovers(inv, games, onUpdate){
+  const cache = sxaCoverCache(), todo = [];
+  games.forEach(g => { if(g.cover) return; const k = sxaNorm(g.title); if(cache[k] && cache[k] !== '0'){ g.cover = sxaSteamImg(cache[k]); if(onUpdate) onUpdate(g); } else if(!cache[k]) todo.push(g); });
+  for(let i = 0; i < todo.length; i += 8){
+    const chunk = todo.slice(i, i + 8); let res = {};
+    try{ res = (await inv('steam_lookup', { names:chunk.map(g => g.title) })) || {}; }catch(e){ break; }
+    chunk.forEach(g => { const clean = g.title.replace(/[^\p{L}\p{N}-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60), id = res[clean]; cache[sxaNorm(g.title)] = id ? String(id) : '0'; if(id){ g.cover = sxaSteamImg(id); if(onUpdate) onUpdate(g); } });
+    try{ localStorage.setItem(SXA_COVER_KEY, JSON.stringify(cache)); }catch(e){}
+  }
+}
 async function sxaLoadGames(inv){
   if(SXA.games) return SXA.games;
   const list = (DATA.games.items || []).map(it => ({ key:it.id, title:it.title, group:it.group, cover:sxaCoverUrl(it.title, it), catItem:it, installed:false, exe:'', source:'' }));
+  SXA_EXTRA_GAMES.forEach(x => { if(!list.some(c => sxaNorm(c.title) === sxaNorm(x.title))) list.push({ key:'x:' + sxaNorm(x.title), title:x.title, group:x.group, cover:sxaSteamImg(x.steam), catItem:null, installed:false, exe:'', source:'' }); });
   let inst = []; try{ inst = ppArr(await inv('scan_installed_games')); }catch(e){}
   inst.forEach(g => {
     const k = sxaNorm(g.name);
@@ -10292,7 +10315,7 @@ function sxaBuild(H, P, reg, ctx){
   const sumW = areas.reduce((a, x) => a + x.w, 0), overall = sumW ? Math.round(areas.reduce((a, x) => a + x.score * x.w, 0) / sumW) : null;
   let an = null; try{ an = H ? ppAnalyze(H) : null; }catch(e){ an = null; }
   const pb = H ? sxaParts(H, an) : { parts:[], bal:null };
-  return { H, P, A, areas, overall, reg, parts:pb.parts, bal:pb.bal, ts:new Date(), mode, modeCat:mc || null, findings:isMode ? sxaFindings(mode, H, P) : [], gameRep:ctx.gameRep || null, gameStat:ctx.gameStat || null, gamesStat:ctx.gamesStat || null, games:ctx.games || [] };
+  return { H, P, A, areas, overall, reg, parts:pb.parts, bal:pb.bal, ts:new Date(), mode, modeCat:mc || null, cfgHit:!!ctx.cfgHit, findings:isMode ? sxaFindings(mode, H, P) : [], gameRep:ctx.gameRep || null, gameStat:ctx.gameStat || null, gamesStat:ctx.gamesStat || null, games:ctx.games || [] };
 }
 function sxaLoadHTML(steps){
   return `<div class="sxa-load"><div class="dgl"><div class="fx-hud rd"><div class="rd-stage">${rdRadarInner()}</div></div>
@@ -10381,6 +10404,123 @@ function sxaPanelUse(d){
     <div class="sxb-notes sxb-use">${d.findings.length ? d.findings.map(sxaNoteHTML).join('') : '<div class="sxa-empty">Sem dados do hardware pra avaliar.</div>'}</div>`;
 }
 function sxaGameStatChip(st){ return st === 'done' ? '<span class="sxb-pill ok">Prioridade alta ativa</span>' : st === 'pending' ? '<span class="sxb-pill no">Prioridade alta não ativa</span>' : ''; }
+// ---------- Consultor de configurações do jogo (calcula pelo hardware do PC e pelo tipo do jogo) ----------
+const SXA_FOCUS = [{ k:'fps', n:'Desempenho' }, { k:'balanced', n:'Equilibrado' }, { k:'visual', n:'Qualidade' }];
+const SXA_GAME_DB = [
+  { m:/forzahorizon6/, steam:2483190, heavy:true, req:{ cpu:'Intel i5-8400 ou Ryzen 5 1600', gpu:'GTX 1650, RX 6500 XT ou Arc A380', ram:16, note:'SSD obrigatório · 167 GB livres' }, badGpu:/gtx\s*(9|10)\d\d|rx\s*[45]\d\d\b|vega/i,
+    tips:['Rode o benchmark do próprio jogo antes de mexer: ele sugere um preset pro seu hardware.', 'Nos primeiros ~30 minutos há travadas por compilação de shaders. É normal e melhora depois.', 'Mantenha a VRAM abaixo de uns 80%. O jogo tem vazamento de memória ligado a Textura do ambiente e Geometria.', 'Ray tracing é opcional e pesado: só vale em placa forte, com reflexos RT em Baixo e iluminação global RT em Médio.'],
+    rows:(hw, f) => [
+      { l:'Textura do ambiente', v:hw.vram >= 12 ? 'Ultra' : hw.vram >= 8 ? 'Alto' : 'Médio', w:'Com 8 GB de VRAM, Ultra causa travadas' },
+      { l:'Qualidade da geometria', v:f === 'fps' ? 'Médio' : 'Alto', w:'Pesa na memória e na CPU' },
+      { l:'Detalhe dos carros', v:f === 'fps' ? 'Médio' : f === 'balanced' ? 'Alto' : 'Extremo (se sobrar GPU)', w:'' },
+      { l:'Sombras e reflexos', v:f === 'fps' ? 'Médio' : 'Alto', w:'Em jogo de corrida, sombras e reflexos baixos aparecem muito' }
+    ] },
+  { m:/forzahorizon5/, steam:1551360, heavy:true, tips:['Rode o benchmark do jogo pra ter um ponto de partida.', 'Textura do ambiente e Geometria no máximo podem causar vazamento de memória e travadas em sessões longas.'],
+    rows:(hw, f) => [{ l:'Textura do ambiente', v:hw.vram >= 12 ? 'Muito alto' : hw.vram >= 8 ? 'Alto' : 'Médio', w:'Depende da VRAM' }] }
+];
+function sxaGenre(g){
+  const t = (g.group || '') + ' ' + (g.title || '');
+  if(/moba|dota|league of legends/i.test(t)) return 'moba';
+  if(/fps|competitiv|valorant|counter|apex|overwatch|rainbow|warzone|call of duty/i.test(t)) return 'comp';
+  if(/battle|fortnite|pubg/i.test(t)) return 'br';
+  if(/corrida|forza|euro truck|racing|assetto|gran turismo/i.test(t)) return 'race';
+  if(/mundo|open|gta|cyberpunk|witcher|elden|red dead|horizon|farming/i.test(t)) return 'open';
+  return 'other';
+}
+function sxaHw(H){
+  if(!H) return null;
+  const gpus = ppArr(H.gpus).filter(g => g && g.Name && !/basic|remote|virtual|meta|parsec|indirect|displaylink|mirage/i.test(g.Name)).map(g => ({ g, m:sxaGpuMeta(g.Name) })).sort((a, b) => (a.m.integrated ? 1 : 0) - (b.m.integrated ? 1 : 0));
+  const gp = gpus[0], cpu = H.cpu || {}, cm = sxaCpuMeta(cpu.Name), mods = ppArr(H.ram && H.ram.modules);
+  const ramGB = mods.reduce((a, m) => a + (Number(m.GB) || 0), 0);
+  const conf = mods.map(m => Number(m.ConfiguredClockSpeed) || 0).filter(x => x > 0), rated = Math.max(0, ...mods.map(m => Number(m.Speed) || 0));
+  const name = gp ? gp.g.Name : '', year = gp ? gp.m.year : null;
+  const rt = !!gp && !gp.m.integrated && (/rtx/i.test(name) || (/\brx\s*[679]\d{3}/i.test(name) && (year || 0) >= 2020) || /\barc\b/i.test(name));
+  return { gpuName:name, gpuTier:!gp ? 'integrated' : gp.m.integrated ? 'integrated' : (gp.m.tier || 'mid'), vendor:gp ? gp.m.vendor : 'other', year, vram:gp ? Number(gp.g.VramGB) || 0 : 0, rtx:/rtx/i.test(name), rt,
+    cpuName:cpu.Name ? (ppCleanCpu(cpu.Name) || cpu.Name) : '', cpuTier:cm.tier || 'mid', cores:Number(cpu.NumberOfCores) || 0, ramGB, singleCh:mods.length === 1 && (Number(H.ram && H.ram.slots) || 0) >= 2, xmpOff:!!conf.length && rated > 0 && Math.min(...conf) < rated,
+    w:gp ? Number(gp.g.CurrentHorizontalResolution) || 1920 : 1920, h:gp ? Number(gp.g.CurrentVerticalResolution) || 1080 : 1080, hz:gp ? Number(gp.g.CurrentRefreshRate) || 60 : 60 };
+}
+function sxaBucket(hw){
+  const base = { integrated:12, entry:32, mid:56, high:80 }[hw.gpuTier] || 45;
+  const yr = hw.year ? Math.max(-12, Math.min(9, (hw.year - 2022) * 3)) : 0;
+  const vr = hw.vram ? (hw.vram < 4 ? -10 : hw.vram < 6 ? -5 : hw.vram >= 12 ? 5 : 0) : 0;
+  const gpuScore = Math.max(5, base + yr + vr), pix = Math.pow((hw.w * hw.h) / (1920 * 1080), 0.75), head = gpuScore / Math.max(0.6, pix);
+  const cpuScore = ({ entry:35, mid:58, high:82 }[hw.cpuTier] || 55) + (hw.cores >= 8 ? 6 : hw.cores && hw.cores < 6 ? -8 : 0);
+  return { b:head < 30 ? 0 : head < 50 ? 1 : head < 72 ? 2 : 3, gpuScore, cpuScore, cpuBound:cpuScore < gpuScore - 18 };
+}
+function sxaAdvise(hw, game, focus){
+  const genre = sxaGenre(game), bk = sxaBucket(hw), comp = genre === 'comp', moba = genre === 'moba';
+  const key = sxaNorm(game.title), db = SXA_GAME_DB.find(x => x.m.test(key)), heavy = genre === 'open' || genre === 'race' || !!(db && db.heavy);
+  const b = Math.max(0, Math.min(3, bk.b + (moba ? 1 : 0) + (comp ? 1 : 0) - (heavy ? 1 : 0))), at = (a) => a[Math.min(a.length - 1, b)];
+  const rows = [], add = (l, v, w) => rows.push({ l, v, w:w || '' });
+  const up = hw.vendor === 'nvidia' ? (hw.rtx ? 'DLSS' : 'FSR') : hw.vendor === 'intel' && /arc/i.test(hw.gpuName) ? 'XeSS' : 'FSR';
+  const native = `${hw.w} × ${hw.h}`;
+  const upMode = { fps:['Desempenho', 'Equilíbrio', 'Qualidade', 'Qualidade'], balanced:['Equilíbrio', 'Qualidade', 'Desligado ou Qualidade', 'Desligado (nativo)'], visual:['Qualidade', 'Qualidade', 'Desligado ou DLAA', 'Desligado ou DLAA'] }[focus];
+  add('Resolução', hw.w * hw.h > 2100000 && b === 0 && focus !== 'visual' ? `${native}, com ${up} em ${upMode[0]}` : native, b === 0 && hw.w * hw.h > 2100000 ? 'Sua placa tem pouca folga nessa resolução' : 'Resolução da sua tela');
+  add('Upscaler', `${up} · ${at(upMode)}`, hw.vendor === 'nvidia' && hw.rtx ? 'Sua RTX roda DLSS' : up === 'XeSS' ? 'Pra placas Intel Arc' : 'Funciona em quase qualquer placa');
+  add('Preset gráfico', at({ fps:['Baixo', 'Baixo ou Médio', 'Médio', 'Médio ou Alto'], balanced:['Médio', 'Alto', 'Alto', 'Alto ou Ultra'], visual:['Alto', 'Alto', 'Ultra', 'Ultra'] }[focus]), 'Ponto de partida: depois ajuste o que sobrar');
+  const tex = hw.vram >= 12 ? 'Ultra' : hw.vram >= 8 ? 'Alto' : hw.vram >= 6 ? 'Médio ou Alto' : hw.vram >= 4 ? 'Médio' : hw.vram ? 'Baixo' : 'Médio';
+  add('Texturas', focus === 'fps' && tex === 'Ultra' ? 'Alto' : tex, hw.vram ? `Depende da VRAM: sua placa tem ${hw.vram} GB` : 'Depende da VRAM da placa');
+  add('Sombras', comp || focus === 'fps' ? 'Baixo' : at({ balanced:['Baixo ou Médio', 'Médio', 'Médio ou Alto', 'Alto'], visual:['Médio', 'Médio', 'Alto', 'Alto'] }[focus]), 'Uma das opções que mais pesam no FPS');
+  add('Anti-aliasing', focus === 'fps' ? 'Leve (FXAA ou TAA), desligado se usar upscaler' : focus === 'balanced' ? 'TAA' : hw.rtx ? 'DLAA se sobrar GPU, senão TAA' : 'TAA alto', '');
+  add('Distância de visão e detalhe (LOD)', focus === 'fps' ? 'Médio' : bk.cpuBound ? 'Médio' : at(['Médio', 'Alto', 'Alto', 'Alto ou Máximo']), bk.cpuBound ? 'Seu processador limita aqui, então não suba' : '');
+  add('Efeitos e pós-processamento', focus === 'fps' ? 'Baixo (sem bloom, grão e lens flare)' : focus === 'balanced' ? 'Médio' : 'Alto', '');
+  add('Desfoque de movimento', focus === 'visual' ? 'Baixo ou desligado' : 'Desligado', 'Atrapalha a visão e custa FPS');
+  const rtOk = hw.rt && b >= 2 && focus === 'visual';
+  add('Ray tracing', rtOk ? 'Ligar no mínimo (reflexos em Baixo, iluminação em Médio)' : 'Desligado', rtOk ? 'Custa muito FPS: só vale com folga' : hw.rt ? 'Sua placa suporta, mas custa FPS' : 'Sua placa não é indicada pra isso');
+  const fg = hw.vendor === 'nvidia' ? (hw.rtx && (hw.year || 0) >= 2022) : hw.vendor === 'amd' ? true : false;
+  if(fg) add('Geração de quadros (frame generation)', focus === 'fps' ? 'Desligado' : 'Só se já passar de 60 FPS sem ele', 'Aumenta o FPS na tela, mas também a latência');
+  const comp2 = comp || focus === 'fps';
+  add('V-Sync', comp2 ? 'Desligado' : 'Desligado, com limite de FPS', comp2 ? 'Menos latência de entrada' : 'Evita rasgos sem a latência do V-Sync');
+  add('Limite de FPS', comp2 && b >= 1 ? 'Sem limite (ou 2× a taxa da tela)' : b === 0 && hw.hz > 60 && focus !== 'fps' ? '60 FPS, fixo e estável' : `${Math.max(30, hw.hz - 3)} FPS (a tela está em ${hw.hz} Hz)`, hw.hz >= 100 ? 'Com tela de alta taxa, travar um pouco abaixo evita picos' : '');
+  if(hw.vendor === 'nvidia') add('Baixa latência', comp2 ? 'NVIDIA Reflex: Ligado + Boost' : 'NVIDIA Reflex: Ligado', 'Reduz o atraso entre o clique e a tela');
+  else if(hw.vendor === 'amd') add('Baixa latência', 'Radeon Anti-Lag: Ligado', 'Reduz o atraso entre o clique e a tela');
+  add('Modo de janela', comp2 ? 'Tela cheia' : 'Tela cheia ou sem bordas', '');
+  if(db && db.rows) db.rows(hw, focus).forEach(r => add(r.l, r.v, r.w));
+  const tips = [];
+  if(db && db.badGpu && db.badGpu.test(hw.gpuName)) tips.push('Sua placa de vídeo está abaixo da arquitetura mínima oficial desse jogo. Ele pode nem abrir ou rodar com problemas.');
+  if(bk.cpuBound && (genre === 'open' || genre === 'race' || comp)) tips.push(`O seu processador (${hw.cpuName || 'CPU'}) é o que mais limita: reduza densidade de trânsito e de multidão e a distância de visão. Subir a qualidade da placa não ajuda.`);
+  if(hw.ramGB && hw.ramGB < 16) tips.push(`Você tem ${hw.ramGB} GB de RAM: feche o navegador e o resto antes de jogar.`);
+  if(hw.vram && hw.vram <= 8 && (genre === 'open' || genre === 'race')) tips.push(`Com ${hw.vram} GB de VRAM, evite texturas no máximo: encher a memória de vídeo causa travadas.`);
+  if(hw.singleCh) tips.push('Sua RAM está em um pente só (single channel). Em jogo pesado de CPU, dois pentes iguais dão mais FPS.');
+  if(hw.xmpOff) tips.push('Sua RAM roda abaixo da velocidade nominal. Ative o XMP/EXPO na BIOS e ganhe FPS de graça.');
+  if(hw.hz >= 120 && b <= 1) tips.push(`Pra chegar perto dos ${hw.hz} Hz da sua tela, o preset Desempenho é o mais indicado.`);
+  if(db && db.tips) db.tips.forEach(t => tips.push(t));
+  const rec = comp || moba ? 'fps' : b <= 0 ? 'fps' : b === 1 ? 'balanced' : 'visual';
+  const cls = ['de entrada', 'intermediária', 'intermediária alta', 'de alto nível'][bk.b];
+  return { rows, tips, rec, bucket:bk.b, cls, req:db && db.req ? db.req : null, genre };
+}
+function sxaYoutubeUrl(game, hw){
+  const q = `${game.title} melhores configurações ${hw ? hw.gpuName : ''} ${hw ? hw.cpuName : ''}`.replace(/\s+/g, ' ').trim();
+  return ('https://www.youtube.com/results?search_query=' + encodeURIComponent(q)).slice(0, 290);
+}
+function sxaAdvisorHTML(d, focus){
+  const g = d.mode.game, hw = sxaHw(d.H); if(!hw) return '<div class="sxa-empty">Não consegui ler o hardware pra recomendar configurações.</div>';
+  const ad = sxaAdvise(hw, g, focus);
+  const req = ad.req ? `<div class="sxb-row"><div class="sxb-tile ${hw.gpuTier !== 'integrated' && (!ad.req.ram || hw.ramGB >= ad.req.ram) ? 'ok' : 'warn'}">${hw.gpuTier !== 'integrated' && (!ad.req.ram || hw.ramGB >= ad.req.ram) ? DET_OK_SVG : SXA_WARN_SVG}</div><div><p class="sxb-t">Requisito mínimo do jogo</p><p class="sxb-d">${ppEsc(ad.req.cpu)} · ${ppEsc(ad.req.gpu)} · ${ad.req.ram} GB de RAM${ad.req.note ? ' · ' + ppEsc(ad.req.note) : ''}</p></div></div>` : '';
+  return `<div class="sxa-adv-h"><div><h4>Configurações recomendadas pro seu PC</h4><p>Sua placa de vídeo é <b>${ad.cls}</b>${hw.gpuName ? ' (' + ppEsc(hw.gpuName) + (hw.vram ? ', ' + hw.vram + ' GB' : '') + ')' : ''} em ${hw.w} × ${hw.h} a ${hw.hz} Hz. Calculado pelo seu hardware e pelo tipo do jogo.</p></div>
+    <div class="sxa-seg" id="sxaFocus">${SXA_FOCUS.map(f => `<button data-f="${f.k}" class="${f.k === focus ? 'on' : ''}">${f.n}${f.k === ad.rec ? '<small>indicado</small>' : ''}</button>`).join('')}</div></div>
+    ${req}
+    <div class="sxa-cfg">${ad.rows.map(r => `<div class="sxa-cfg-row"><span>${ppEsc(r.l)}</span><b>${ppEsc(r.v)}</b>${r.w ? `<em>${ppEsc(r.w)}</em>` : ''}</div>`).join('')}</div>
+    ${ad.tips.length ? `<div class="sxb-notes" style="margin-top:14px">${ad.tips.map(t => sxaNoteHTML({ s:'info', t:'Dica pro seu PC', d:t })).join('')}</div>` : ''}
+    <div class="sxa-adv-act"><button class="sxa-btn" id="sxaYt">Ver no YouTube</button><button class="sxa-btn" id="sxaCopy">Copiar configurações</button></div>
+    ${d.cfgHit ? '<p class="sxb-d" style="margin-top:12px">Esse jogo tem arquivo de configuração que o app consegue editar: use a aba Desempenho pra aplicar o recomendado com cópia de segurança.</p>' : '<p class="sxb-d" style="margin-top:12px">As opções acima você ajusta dentro do jogo, no menu de gráficos. Os nomes podem variar um pouco.</p>'}`;
+}
+function sxaBindAdvisor(panel, d){
+  const box = panel.querySelector('#sxaAdv'); if(!box) return;
+  let focus = d.advFocus || (sxaAdvise(sxaHw(d.H) || { gpuTier:'mid', w:1920, h:1080, hz:60, vram:0, vendor:'other', gpuName:'', cpuTier:'mid', cores:0, ramGB:0 }, d.mode.game, 'balanced').rec);
+  const paint = () => {
+    d.advFocus = focus; box.innerHTML = sxaAdvisorHTML(d, focus);
+    box.querySelectorAll('#sxaFocus button').forEach(b => { b.onclick = () => { focus = b.dataset.f; paint(); }; });
+    const yt = box.querySelector('#sxaYt'); if(yt) yt.onclick = () => { const u = sxaYoutubeUrl(d.mode.game, sxaHw(d.H)); if(window.__TAURI__) window.__TAURI__.core.invoke('open_url', { url:u }).catch(() => {}); else window.open(u, '_blank'); };
+    const cp = box.querySelector('#sxaCopy'); if(cp) cp.onclick = () => {
+      const hw = sxaHw(d.H); if(!hw) return; const ad = sxaAdvise(hw, d.mode.game, focus);
+      const txt = `${d.mode.game.title} · ${SXA_FOCUS.find(f => f.k === focus).n}\n` + ad.rows.map(r => `${r.l}: ${r.v}`).join('\n');
+      try{ navigator.clipboard.writeText(txt).then(() => { cp.textContent = 'Copiado ✓'; setTimeout(() => { cp.textContent = 'Copiar configurações'; }, 1600); }); }catch(e){}
+    };
+  };
+  paint();
+}
+
 function sxaPanelGame(d){
   const g = d.mode.game, rep = d.gameRep, st = d.gameStat;
   const checks = rep && Array.isArray(rep.checks) ? rep.checks.filter(c => !SXA_HIDE_DIAG.includes(c.label)) : [];
@@ -10388,12 +10528,13 @@ function sxaPanelGame(d){
   return `<div class="sxg-hero">${sxaCoverHTML(g, 'big')}<div><h3>${ppEsc(g.title)}</h3><p>${ppEsc(g.group || '')}</p><span class="sxb-pill ${g.installed ? 'ok' : 'no'}">${ppEsc(where)}</span></div></div>
     ${st ? `<div class="sxb-row"><div class="sxb-tile ${st === 'done' ? 'ok' : 'bad'}">${st === 'done' ? DET_OK_SVG : SXA_WARN_SVG}</div><div><p class="sxb-t">Prioridade alta de CPU pro jogo</p><p class="sxb-d">${st === 'done' ? 'O Windows já dá prioridade alta pra esse jogo.' : 'O jogo roda com a prioridade normal do Windows.'}</p></div>${sxaGameStatChip(st)}</div>` : ''}
     ${checks.map(c => { const k = c.status === 'ok' ? 'ok' : c.status === 'bad' ? 'bad' : 'warn'; const dt = String(c.detail ?? '').split('||')[0]; return `<div class="sxb-row"><div class="sxb-tile ${k}">${k === 'ok' ? DET_OK_SVG : SXA_WARN_SVG}</div><div><p class="sxb-t">${ppEsc(c.label)}</p>${dt ? `<p class="sxb-d">${ppEsc(sxaShort(dt, 200))}</p>` : ''}</div><span class="sxb-pill ${k === 'ok' ? 'ok' : k === 'bad' ? 'no' : 'warn'}">${k === 'ok' ? 'OK' : k === 'bad' ? 'Crítico' : 'Atenção'}</span></div>`; }).join('')}
-    ${!g.installed ? '<div class="sxa-empty">Instale o jogo pra analisar o que roda nele. O resto da análise vale pro PC todo.</div>' : ''}`;
+    ${!g.installed ? '<div class="sxa-empty">Instale o jogo pra analisar o que roda nele. O resto da análise vale pro PC todo.</div>' : ''}
+    <div id="sxaAdv"></div>`;
 }
 function sxaPanelGames(d){
   const inst = d.games.filter(g => g.installed);
   return `<div class="sxb-ph"><div><h3>Seus jogos</h3><p>${inst.length ? inst.length + ' jogo' + (inst.length > 1 ? 's' : '') + ' encontrado' + (inst.length > 1 ? 's' : '') + ' (Steam, Epic, Ubisoft e Rockstar)' : 'Jogos instalados neste PC'}</p></div></div>
-    ${inst.length ? `<div class="sxg-grid">${inst.map(g => `<div class="sxg-card static">${sxaCoverHTML(g)}<div class="sxg-meta"><b>${ppEsc(g.title)}</b>${sxaGameStatChip(d.gamesStat && d.gamesStat.get(g.key)) || `<span>${ppEsc(g.source || 'Instalado')}</span>`}</div></div>`).join('')}</div>` : '<div class="sxa-empty">Não encontrei jogos instalados (Steam, Epic, Ubisoft ou Rockstar).</div>'}`;
+    ${inst.length ? `<div class="sxg-grid">${inst.map(g => `<button class="sxg-card" data-k="${ppEsc(g.key)}">${sxaCoverHTML(g)}<div class="sxg-meta"><b>${ppEsc(g.title)}</b>${sxaGameStatChip(d.gamesStat && d.gamesStat.get(g.key)) || `<span>${ppEsc(g.source || 'Instalado')}</span>`}</div></button>`).join('')}</div>` : '<div class="sxa-empty">Não encontrei jogos instalados (Steam, Epic, Ubisoft ou Rockstar).</div>'}`;
 }
 function sxaRender(d){
   const body = document.getElementById('sxaBody'); if(!body) return;
@@ -10432,6 +10573,8 @@ function sxaRender(d){
     panel.classList.add('in');
     const seg = panel.querySelector('#sxaSeg'), regs = panel.querySelector('#sxaRegs');
     if(seg && regs) seg.querySelectorAll('button').forEach(b => { b.onclick = () => { seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); regs.dataset.f = b.dataset.f; }; });
+    if(id === 'game') sxaBindAdvisor(panel, d);
+    if(id === 'games') panel.querySelectorAll('.sxg-card[data-k]').forEach(c => { c.onclick = () => { const gm = d.games.find(x => x.key === c.dataset.k); if(gm) sxaRun({ type:'gamer', game:gm }); }; });
     sxaAnimate(panel);
   };
   body.querySelectorAll('.sxb-nav').forEach(b => { b.onclick = () => show(b.dataset.p); });
@@ -10477,6 +10620,7 @@ async function sxaGamePicker(){
     <div class="sxg-grid" id="sxgGrid">${games.map(g => `<button class="sxg-card" data-k="${ppEsc(g.key)}" data-t="${ppEsc(g.title.toLowerCase())}"><span class="sxg-wrap">${sxaCoverHTML(g)}${g.installed ? '<em class="sxg-badge">Instalado</em>' : ''}</span><span class="sxg-meta"><b>${ppEsc(g.title)}</b><span>${ppEsc(g.group || '')}</span></span></button>`).join('')}</div></div>`;
   body.querySelector('.sxg-feature').onclick = () => sxaRun({ type:'gamer', game:null });
   body.querySelectorAll('#sxgGrid .sxg-card').forEach(c => { c.onclick = () => { const g = games.find(x => x.key === c.dataset.k); if(g) sxaRun({ type:'gamer', game:g }); }; });
+  if(window.__TAURI__) sxaResolveCovers(inv, games, g => { document.querySelectorAll(`#sxgGrid [data-k="${CSS.escape(g.key)}"] .sxg-cv`).forEach(el => { el.outerHTML = sxaCoverHTML(g); }); });
   const q = body.querySelector('#sxgSearch');
   q.oninput = () => { const t = q.value.trim().toLowerCase(); body.querySelectorAll('#sxgGrid .sxg-card').forEach(c => { c.style.display = !t || c.dataset.t.includes(t) ? '' : 'none'; }); };
 }
@@ -10505,6 +10649,7 @@ async function sxaRun(mode){
       if(g){
         if(g.catItem) ctx.gameStat = (await sxaEvalCmdItems(inv, [{ key:g.key, cmd:g.catItem.cmd }]).catch(() => new Map())).get(g.key) || null;
         if(g.installed && g.exe) ctx.gameRep = await inv('analyze_game', { exePath:g.exe }).catch(() => null);
+        try{ const cl = ppArr(await inv('gamecfg_list')); ctx.cfgHit = cl.some(c => c.detected && typeof GM_ICON_MATCH !== 'undefined' && GM_ICON_MATCH[c.id] && GM_ICON_MATCH[c.id].test(g.title)); }catch(e){ ctx.cfgHit = false; }
       } else {
         ctx.gamesStat = await sxaEvalCmdItems(inv, ctx.games.filter(x => x.installed && x.catItem).map(x => ({ key:x.key, cmd:x.catItem.cmd }))).catch(() => new Map());
       }
@@ -12691,6 +12836,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.94', date:'30/11/2026', items:[
+    '<b>Configurações recomendadas por jogo</b>: na Análise do Sistema, em Modo Gamer, cada jogo agora mostra as configurações gráficas recomendadas pro seu PC (calculadas pela sua placa de vídeo, processador, memória e tela), em Desempenho, Equilibrado ou Qualidade, com dicas e botão pra procurar no YouTube. Funciona mesmo nos jogos sem arquivo de configuração. A capa dos jogos agora é buscada pelo nome na Steam, e o Forza Horizon 6 foi adicionado.' ] },
   { v:'1.1.93', date:'30/11/2026', items:[
     '<b>Janela com borda mais bonita</b>: cantos mais arredondados, uma listra de luz que percorre a borda da janela e uma moldura ao redor dos botões de minimizar, tela cheia e fechar.' ] },
   { v:'1.1.92', date:'29/11/2026', items:[
