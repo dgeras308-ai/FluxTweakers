@@ -13,7 +13,7 @@
   </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Painel de Otimização — By Dgeras</title>
+<title>CLEAN</title>
 <style>
   :root{
     --bg:#0a0a0c;
@@ -3153,9 +3153,9 @@
 <body>
 <div id="winFrame" aria-hidden="true"><i></i></div>
 <div id="customTitlebar" data-tauri-drag-region>
-  <div class="titlebar-brand" data-tauri-drag-region>
+  <div class="titlebar-brand" id="titlebarBrand" title="CLEAN" data-tauri-drag-region>
     <img src="assets/logo-mark.png" alt="" class="titlebar-logo-img" data-tauri-drag-region>
-    <span data-tauri-drag-region>FluxTweakers</span>
+    <span data-tauri-drag-region>CLEAN</span>
   </div>
   <div class="titlebar-controls">
     <button id="titlebarMin" aria-label="Minimizar"><svg viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.3"/></svg></button>
@@ -3188,7 +3188,7 @@
     <aside class="auth-hero">
       <div class="auth-hero-top">
         <img src="assets/logo-mark.png" alt="" class="auth-logo">
-        <span>FluxTweakers</span>
+        <span>CLEAN</span>
       </div>
       <div class="auth-hero-body">
         <span class="auth-kicker"><i></i>Painel de otimização para Windows</span>
@@ -3340,7 +3340,7 @@
 <div class="page">
   <div class="top-strip">
     <div class="top-strip-brand">
-      <p class="kicker">FluxTweakers</p>
+      <p class="kicker">CLEAN</p>
       <h1 class="page-title">Painel de otimização</h1>
       <div class="stats-row" id="statsRow"></div>
     </div>
@@ -3479,7 +3479,7 @@
       </div>
       <div class="sidebar-version" id="sidebarVersion">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 6 14h4.5L10 21l8-11h-4.5L13 3Z"/></svg>
-        <span>FluxTweakers <b id="appVersionText">—</b></span>
+        <span>CLEAN <b id="appVersionText">—</b></span>
       </div>
     </aside>
     <main id="panels"></main>
@@ -5781,7 +5781,7 @@ homePanel.innerHTML = `
   <div class="home-dash">
     <div class="home-hero">
       <div class="home-hero-left">
-        <div class="home-hero-tag">${lineIcon(homeLine())}<span>FluxTweakers Optimizer</span></div>
+        <div class="home-hero-tag">${lineIcon(homeLine())}<span>CLEAN Optimizer</span></div>
         <h2>Máximo Desempenho,<br><span class="accent-text">Sob seu Controle.</span></h2>
         <p>Analise, otimize e monitore seu PC em tempo real.</p>
         <div class="home-hero-actions">
@@ -6660,7 +6660,7 @@ function ppRender(){
 // rodando em segundo plano gastam RAM e CPU sem necessidade.
 const PERF={data:null};
 const PERF_DB=[["onedrive","cloud","OneDrive","Sincroniza arquivos o tempo todo e pesa em disco e RAM",1],["dropbox","cloud","Dropbox","Cliente de nuvem sempre sincronizando",1],["googledrivefs","cloud","Google Drive","Cliente de nuvem sempre sincronizando",1],["teams","comms","Microsoft Teams","Abre vários processos no login e gasta RAM mesmo sem chamada",1],["ms-teams","comms","Microsoft Teams","Abre vários processos no login e gasta RAM mesmo sem chamada",1],["slack","comms","Slack","App web pesado rodando em segundo plano",1],["zoom","comms","Zoom","Fica residente mesmo fora de reunião",1],["skype","comms","Skype","Fica residente em segundo plano",1],["whatsapp","comms","WhatsApp","App web rodando em segundo plano",1],["telegram","comms","Telegram","Fica residente em segundo plano",1],["discord","chat","Discord","O que mais pesa é o overlay e a aceleração por hardware",1],["spotify","media","Spotify","Mais pesado do que parece; o player web ou o celular dispensam o app",1],["epicgameslauncher","launcher","Epic Games Launcher","Fica ativo em segundo plano mesmo sem jogar",1],["epicwebhelper","launcher","Epic Games (web)","Parte do Epic Games Launcher",1],["steamwebhelper","launcher","Steam (interface)","Parte da interface do Steam; fecha junto com ele",0],["steam","launcher","Steam","Lançador de jogos",0],["battle.net","launcher","Battle.net","Lançador de jogos",0],["galaxyclient","launcher","GOG Galaxy","Lançador de jogos",0],["eadesktop","launcher","EA app","Lançador de jogos",0],["riotclientservices","launcher","Riot Client","Lançador de jogos",0],["icue","rgb","Corsair iCUE","Software de RGB que lê o hardware o tempo todo. Configure e feche: as luzes ficam",1],["lghub","rgb","Logitech G Hub","Software de periféricos; configure e feche",1],["lghub_agent","rgb","Logitech G Hub","Software de periféricos; configure e feche",1],["lghub_updater","rgb","Logitech G Hub","Atualizador do software de periféricos",1],["nzxt cam","rgb","NZXT CAM","Software de RGB e monitoramento",1],["razer synapse 3","rgb","Razer Synapse","Software de RGB; configure e feche",1],["razercentral","rgb","Razer Central","Software de RGB; configure e feche",1],["armourycrate.usersessionhelper","rgb","Armoury Crate","Utilitário da ASUS que costuma gerar picos de CPU",1],["steelseriesgg","rgb","SteelSeries GG","Software de periféricos",0],["wallpaper32","rgb","Wallpaper Engine","Papel de parede animado usa CPU e GPU o tempo todo",1],["wallpaper64","rgb","Wallpaper Engine","Papel de parede animado usa CPU e GPU o tempo todo",1],["ccxprocess","adobe","Adobe Creative Cloud","Serviços da Adobe ficam rodando o tempo todo",1],["creative cloud","adobe","Adobe Creative Cloud","Serviços da Adobe ficam rodando o tempo todo",1],["adobedesktopservice","adobe","Adobe Desktop Service","Serviço da Adobe em segundo plano",1],["adobeipcbroker","adobe","Adobe IPC Broker","Serviço da Adobe em segundo plano",1],["coresync","adobe","Adobe CoreSync","Sincronização da Adobe em segundo plano",1],["acrotray","adobe","Adobe Acrobat (bandeja)","Fica residente sem necessidade",1],["adobecollabsync","adobe","Adobe Collab Sync","Sincronização da Adobe em segundo plano",1],["googleupdate","updater","Google Update","Procura atualizações em segundo plano",1],["microsoftedgeupdate","updater","Edge Update","Procura atualizações em segundo plano",1],["jusched","updater","Java Update","Procura atualizações em segundo plano",1],["widgets","bloat","Widgets do Windows","Puxa notícias e clima pelo WebView2 e consome RAM",1],["widgetservice","bloat","Widgets do Windows","Puxa notícias e clima e consome RAM",1],["yourphone","bloat","Phone Link","Integração com celular que quase ninguém usa",1],["phoneexperiencehost","bloat","Phone Link","Integração com celular que quase ninguém usa",1],["gamebarpresencewriter","bloat","Xbox Game Bar","Fica ativo mesmo para quem não usa a barra de jogos",1],["msedgewebview2","shared","WebView2 (Edge)","Motor web compartilhado: o consumo vem do app que o usa (Teams, Widgets, Copilot...)",0],["rtss","overlay","RivaTuner (RTSS)","Overlay de FPS",0],["msiafterburner","overlay","MSI Afterburner","Monitoramento e overclock de vídeo",0],["nvidia share","overlay","NVIDIA Share","Overlay e gravação da GeForce Experience",0],["nvsphelper64","overlay","NVIDIA Overlay","Overlay da GeForce Experience",0],["msmpeng","security","Windows Defender","Antivírus em tempo real: necessário, mas pesa durante varreduras",0],["chrome","browser","Google Chrome","O peso vem das abas e das extensões abertas",0],["msedge","browser","Microsoft Edge","O peso vem das abas e do modo de segundo plano do Edge",0],["firefox","browser","Firefox","O peso vem das abas e das extensões abertas",0],["brave","browser","Brave","O peso vem das abas e das extensões abertas",0],["opera","browser","Opera","O peso vem das abas e das extensões abertas",0],["vivaldi","browser","Vivaldi","O peso vem das abas e das extensões abertas",0]];
-const PERF_CORE=new Set(["system","registry","smss","csrss","wininit","winlogon","services","lsass","svchost","dwm","explorer","fontdrvhost","memory compression","memcompression","audiodg","ctfmon","taskhostw","runtimebroker","sihost","searchindexer","spoolsv","conhost","idle","system idle process","startmenuexperiencehost","shellexperiencehost","textinputhost","searchhost","lockapp","dllhost","wmiprvse","securityhealthsystray","securityhealthservice","nissrv","powershell","fluxtweakers","msedgewebview2host","sppsvc","taskmgr","wudfhost","dashost"]);
+const PERF_CORE=new Set(["clean","system","registry","smss","csrss","wininit","winlogon","services","lsass","svchost","dwm","explorer","fontdrvhost","memory compression","memcompression","audiodg","ctfmon","taskhostw","runtimebroker","sihost","searchindexer","spoolsv","conhost","idle","system idle process","startmenuexperiencehost","shellexperiencehost","textinputhost","searchhost","lockapp","dllhost","wmiprvse","securityhealthsystray","securityhealthservice","nissrv","powershell","fluxtweakers","msedgewebview2host","sppsvc","taskmgr","wudfhost","dashost"]);
 const PERF_KIND={cloud:['Nuvem',1],comms:['Comunicação',.5],chat:['Chat',.5],media:['Música',.5],launcher:['Lançador de jogos',.5],rgb:['RGB / fabricante',1],adobe:['Adobe',1],updater:['Atualizador',1],bloat:['Windows extra',1],overlay:['Overlay',.5],shared:['Compartilhado',0],security:['Segurança',0],browser:['Navegador',0],core:['Sistema',0],other:['Sem classificação',0]};
 const PERF_MAP=new Map(PERF_DB.map(r=>[r[0],{kind:r[1],label:r[2],note:r[3],kill:!!r[4]}]));
 const PERF_PAT=[[/^adobe/,'adobe','Adobe'],[/^armourycrate/,'rgb','Armoury Crate'],[/^nahimic/,'rgb','Nahimic (áudio da fabricante)'],[/^razer/,'rgb','Razer'],[/^lghub/,'rgb','Logitech G Hub'],[/^(corsair|icue)/,'rgb','Corsair'],[/^steelseries/,'rgb','SteelSeries'],[/^nzxt/,'rgb','NZXT'],[/^(msi|dragoncenter)/,'rgb','MSI'],[/^onedrive/,'cloud','OneDrive'],[/^(ms-)?teams/,'comms','Microsoft Teams'],[/^widget/,'bloat','Widgets do Windows'],[/^(yourphone|phoneexperience|gamebar)/,'bloat','Windows extra'],[/^google(update|crashhandler)/,'updater','Google Update'],[/^microsoftedge/,'updater','Edge'],[/^(avg|avast|kaspersky|mbam|norton|eset|bitdefender|nissrv|securityhealth)/,'security','Antivírus']];
@@ -6860,7 +6860,7 @@ document.getElementById('ppReload').addEventListener('click', () => ppLoad(true,
 
 // ===== Análise em jogo: mede CPU, GPU, VRAM e RAM enquanto você joga =====
 const AG_KEY = 'flux_game_sessions_v1';
-const AG_IGNORE = ['dwm.exe','explorer.exe','chrome.exe','msedge.exe','firefox.exe','brave.exe','opera.exe','discord.exe','msedgewebview2.exe','fluxtweakers.exe','searchhost.exe','searchapp.exe','startmenuexperiencehost.exe','shellexperiencehost.exe','textinputhost.exe','widgets.exe','steamwebhelper.exe','spotify.exe','obs64.exe','nvcontainer.exe','applicationframehost.exe','lockapp.exe'];
+const AG_IGNORE = ['dwm.exe','explorer.exe','chrome.exe','msedge.exe','firefox.exe','brave.exe','opera.exe','discord.exe','msedgewebview2.exe','fluxtweakers.exe','clean.exe','searchhost.exe','searchapp.exe','startmenuexperiencehost.exe','shellexperiencehost.exe','textinputhost.exe','widgets.exe','steamwebhelper.exe','spotify.exe','obs64.exe','nvcontainer.exe','applicationframehost.exe','lockapp.exe'];
 const AG = { phase:'idle', timer:null, target:null, samples:[], bg:{}, cands:[], streak:{ pid:0, n:0 }, dead:0, last:null, report:null, busy:false, err:null, startedAt:0 };
 const agEl = () => document.getElementById('ppGame');
 const agAvg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -7069,7 +7069,7 @@ settingsTabPanel.innerHTML = `
   <div class="panel-head">
     <div class="panel-head-left">
       <div class="panel-icon-badge">${lineIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.96 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.04H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.96a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.04-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.04 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.04H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.04Z"/>')}</div>
-      <div><h2>Configurações</h2><p class="panel-desc">Como o FluxTweakers se comporta no seu Windows.</p></div>
+      <div><h2>Configurações</h2><p class="panel-desc">Como o CLEAN se comporta no seu Windows.</p></div>
     </div>
   </div>
 
@@ -7084,7 +7084,7 @@ settingsTabPanel.innerHTML = `
     </div>
     <div class="setting-text">
       <label class="setting-title" for="settingsAutostartToggle">Abrir com o Windows</label>
-      <p class="setting-desc">O FluxTweakers inicia sozinho quando você liga o PC, sem precisar abrir manualmente.</p>
+      <p class="setting-desc">O CLEAN inicia sozinho quando você liga o PC, sem precisar abrir manualmente.</p>
     </div>
   </div>
 
@@ -7176,14 +7176,14 @@ const ASSISTANT_FAQ = [
   { q:"iniciar com windows abrir sozinho ligar pc bandeja fundo segundo plano minimizar fechar x", a:"Na aba <b>Configurações</b> tem dois interruptores: 'Abrir com o Windows' (inicia sozinho ao ligar o PC) e 'Manter em segundo plano ao fechar' (o X minimiza pra bandeja em vez de fechar)." },
   { q:"limpar ram limpeza memória cache liberar cheia lotada travada", a:"Tem um botão <b>'Limpar RAM agora'</b> na tela inicial (Início) que libera memória em cache do Windows na hora. Também dá pra deixar isso automático — procure por 'limpeza automática' na aba RAM." },
   { q:"aplicar otimizações botão como usar marcar tweaks ligar funciona ativar", a:"Marca (liga) os ajustes que quer usar em qualquer aba — ou escolhe um preset pronto (Recomendado/Performance/Ultra Performance) — e clica no botão roxo 'Aplicar otimizações' lá embaixo. O Windows vai pedir permissão de administrador (UAC), é normal." },
-  { q:"quem é você o que é essa ia assistente robo bot", a:"Sou um assistente local do próprio FluxTweakers — não sou uma inteligência artificial generativa (não sou Claude, ChatGPT etc). Eu só busco nos textos dos ajustes do painel e num conjunto de perguntas frequentes, então posso não entender tudo. Pra dúvidas mais complexas, fala direto com o suporte." },
+  { q:"quem é você o que é essa ia assistente robo bot", a:"Sou um assistente local do próprio CLEAN — não sou uma inteligência artificial generativa (não sou Claude, ChatGPT etc). Eu só busco nos textos dos ajustes do painel e num conjunto de perguntas frequentes, então posso não entender tudo. Pra dúvidas mais complexas, fala direto com o suporte." },
   { q:"windows debloat privacidade bloatware remover apps lixo telemetria propaganda anuncio", a:"A aba <b>Debloat</b> (grupo Windows) lista os apps instalados no seu PC, com o nome e o que cada um faz, e remove os que você marcar. A aba <b>Windows</b> tem ajustes de Privacidade (telemetria, rastreamento), Elementos Gráficos (efeitos visuais) e Explorador/Personalização — tudo separado do resto pra ficar organizado." },
   { q:"gpu placa de video nvidia amd intel driver escolher fabricante", a:"Na aba <b>GPU</b>, escolha o fabricante (NVIDIA, AMD ou Intel) no topo pra ver os ajustes específicos da sua placa de vídeo. Cada fabricante tem otimizações diferentes." },
   { q:"cpu processador intel amd prioridade agendamento boost turbo", a:"Na aba <b>CPU</b>, escolha o fabricante (Intel ou AMD) pra ver ajustes específicos de energia, agendamento e prioridade do processador." },
   { q:"tela cheia fullscreen maximizar janela tamanho", a:"O botão do meio na barra de título (entre minimizar e fechar) coloca o app em tela cheia de verdade, cobrindo a tela toda sem sobrar espaço da barra de tarefas. Dá duplo clique na barra de título pra alternar também." },
   { q:"app aplicativo programa não abre abrir não funciona travou parou de responder erro bug problema fechou sozinho crashou", a:"Se o app não abrir ou travar: tenta fechar pelo Gerenciador de Tarefas e abrir de novo. Se continuar, verifica se tem uma versão mais nova pra baixar, ou fala com o suporte descrevendo o que aconteceu." },
   { q:"key licença chave ativar conta login usuario senha comprar assinatura plano pago gratis", a:"Se você comprou o app, deve ter recebido uma <b>key</b> (código de ativação) — usa ela na tela de criar conta. Se tiver dúvida sobre sua licença, fala direto com quem vendeu o app pra você." },
-  { q:"windows update atualização driver desatualizado", a:"O FluxTweakers não mexe com o Windows Update diretamente — ele foca em otimização de desempenho, privacidade e configurações. Pra drivers, o mais seguro é atualizar direto pelo site do fabricante da peça (NVIDIA, AMD, Intel etc)." },
+  { q:"windows update atualização driver desatualizado", a:"O CLEAN não mexe com o Windows Update diretamente — ele foca em otimização de desempenho, privacidade e configurações. Pra drivers, o mais seguro é atualizar direto pelo site do fabricante da peça (NVIDIA, AMD, Intel etc)." },
   { q:"exportar importar perfil salvar configuração backup levar outro pc", a:"Nos botões 'Exportar' e 'Importar' (perto da busca, dentro de cada aba) dá pra salvar sua seleção de ajustes num arquivo e levar pra outro PC, ou guardar de backup." },
   { q:"notebook laptop bateria economia energia esquentando calor", a:"Em notebook, tome cuidado com o preset <b>Ultra Performance</b> — ele pode esquentar mais e gastar bateria rápido. O <b>Recomendado</b> é mais equilibrado pra notebook." },
 ];
@@ -8423,7 +8423,7 @@ async function asDiag(kind){
       actions.push(...asRecActions());
     }
   }
-  if (kind === 'temp') html.push('Detalhe: o FluxTweakers <b>não lê sensores de temperatura</b>. Causas comuns de calor: poeira nos coolers, pasta térmica velha, plano de energia em Alto desempenho no notebook e fluxo de ar ruim no gabinete.');
+  if (kind === 'temp') html.push('Detalhe: o CLEAN <b>não lê sensores de temperatura</b>. Causas comuns de calor: poeira nos coolers, pasta térmica velha, plano de energia em Alto desempenho no notebook e fluxo de ar ruim no gabinete.');
   if (kind === 'game' || kind === 'slow') html.push('Se o problema aparece só <b>dentro do jogo</b>, rode a <b>Análise em jogo</b> (aba Perfil): ela mede CPU por núcleo, GPU e VRAM enquanto você joga e diz se o gargalo é CPU ou GPU.');
   actions.push({ label:'Abrir aba Perfil', run:() => switchTab('profile') });
   return { html:html.join('<br>'), actions };
@@ -8748,7 +8748,7 @@ async function activateFluxPowerPlan(btn){
       script = `powercfg -import "${filePath}"\nfor /f "tokens=4 delims= " %%i in ('powercfg /list ^| findstr /I "FLUXTWEAKERS"') do powercfg /setactive %%i`;
     }
     await saveOrRunScript(script, 'ativar-plano-fluxtweakers-dgeras.bat');
-    showToast('Plano FluxTweakers ativado');
+    showToast('Plano CLEAN ativado');
   }catch(err){
     showToast('Não foi possível ativar: ' + err);
   }
@@ -9423,7 +9423,7 @@ function mkRenderDisp(){
   const filter = `saturate(${d.sat}) contrast(${d.contrast}) brightness(${1 + d.bright})`;
   const bars = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#ec407a'];
   return `<div class="gm-card">
-    <div class="gm-section-head"><div><h3>Cor da tela</h3><p>Saturação, contraste e brilho feitos pelo próprio FluxTweakers, usando o motor de cor do Windows — não precisa de programa extra nem do painel da placa de vídeo.</p></div>
+    <div class="gm-section-head"><div><h3>Cor da tela</h3><p>Saturação, contraste e brilho feitos pelo próprio CLEAN, usando o motor de cor do Windows — não precisa de programa extra nem do painel da placa de vídeo.</p></div>
       <div class="mk-presets"><button type="button" class="gm-btn sm" data-mk-act="disp-preset" data-val="normal">Padrão</button><button type="button" class="gm-btn sm" data-mk-act="disp-preset" data-val="vivid">Vibrante</button><button type="button" class="gm-btn sm" data-mk-act="disp-preset" data-val="comp">Competitivo</button></div></div>
     <div class="mk-cols">
       <div class="mk-xh-prev"><div class="mk-swatches" id="mkSwatches" style="filter:${filter}">${bars.map(c => `<i style="background:${c}"></i>`).join('')}<div class="mk-gradient"></div></div><small>Prévia aproximada das cores</small></div>
@@ -9435,7 +9435,7 @@ function mkRenderDisp(){
     </div>
     <div class="gm-an-actions"><button type="button" class="gm-btn primary" data-mk-act="disp-apply" ${MK.running ? 'disabled' : ''}>${GM_ICON.bolt}${MK.running ? 'Aplicando...' : 'Aplicar na tela'}</button>
       <button type="button" class="gm-btn" data-mk-act="disp-reset" ${MK.running || !d.active ? 'disabled' : ''}>${GM_ICON.undo}Voltar ao normal</button></div>
-    <p class="gm-hint">O efeito vale pra tela inteira enquanto o FluxTweakers estiver aberto (e volta ao normal quando você fecha o app). Jogos em tela cheia exclusiva podem ignorar — em "tela cheia sem bordas" funciona.</p>
+    <p class="gm-hint">O efeito vale pra tela inteira enquanto o CLEAN estiver aberto (e volta ao normal quando você fecha o app). Jogos em tela cheia exclusiva podem ignorar — em "tela cheia sem bordas" funciona.</p>
   </div>`;
 }
 
@@ -9809,7 +9809,7 @@ function diagRecommendation(label){
     'Erros do sistema (24h)': 'Abra o Visualizador de Eventos (eventvwr) pra ver a origem dos erros.',
     'Tempo ligado': 'Reinicie o PC pra liberar memória e aplicar atualizações.',
     'Reinício pendente': 'Reinicie o PC pra concluir as atualizações do Windows.',
-    'Plano de energia': 'Ative o plano FluxTweakers (aba Energia) ou Alto desempenho.',
+    'Plano de energia': 'Ative o plano CLEAN (aba Energia) ou Alto desempenho.',
     'Programas na inicialização': 'Desative o que você não precisa na aba Inicialização.',
     'Antivírus': 'Ligue a proteção em tempo real na Segurança do Windows.',
     'Saúde física dos discos': 'Faça backup agora e considere trocar esse disco.',
@@ -10753,14 +10753,14 @@ document.getElementById('homeActTurbo')?.addEventListener('click', async ()=>{
       if (!fluxPlan.active){
         await invoke('set_power_plan', { guid: fluxPlan.guid });
       }
-      report.push('plano FluxTweakers ativado');
+      report.push('plano CLEAN ativado');
     } else {
       // Primeira vez nessa máquina: o plano ainda não foi importado. Isso
       // precisa de admin (só essa etapa) — as próximas ativações não pedem mais.
       const filePath = await invoke('extract_fluxtweakers_plan_file');
       const script = `powercfg -import "${filePath}"\nfor /f "tokens=4 delims= " %%i in ('powercfg /list ^| findstr /I "FLUXTWEAKERS"') do powercfg /setactive %%i`;
       const ok = await saveOrRunScript(script, 'ativar-plano-fluxtweakers-dgeras.bat');
-      if (ok) report.push('plano FluxTweakers importado e ativado');
+      if (ok) report.push('plano CLEAN importado e ativado');
     }
   }catch(err){ /* segue sem essa parte */ }
 
@@ -11312,7 +11312,7 @@ async function loadRamDashboard(){
 
 // Espelho da lista protegida do backend (o backend é quem realmente bloqueia;
 // isso só esconde o botão pra não oferecer algo que vai ser recusado).
-const RAM_PROTECTED = new Set(['system','system idle process','registry','memory compression','smss.exe','csrss.exe','wininit.exe','winlogon.exe','services.exe','lsass.exe','svchost.exe','dwm.exe','explorer.exe','fontdrvhost.exe','sihost.exe','taskhostw.exe','ctfmon.exe','conhost.exe','audiodg.exe','spoolsv.exe','msmpeng.exe','securityhealthservice.exe','runtimebroker.exe','searchhost.exe','startmenuexperiencehost.exe','shellexperiencehost.exe','fluxtweakers.exe','msedgewebview2.exe']);
+const RAM_PROTECTED = new Set(['clean.exe','system','system idle process','registry','memory compression','smss.exe','csrss.exe','wininit.exe','winlogon.exe','services.exe','lsass.exe','svchost.exe','dwm.exe','explorer.exe','fontdrvhost.exe','sihost.exe','taskhostw.exe','ctfmon.exe','conhost.exe','audiodg.exe','spoolsv.exe','msmpeng.exe','securityhealthservice.exe','runtimebroker.exe','searchhost.exe','startmenuexperiencehost.exe','shellexperiencehost.exe','fluxtweakers.exe','msedgewebview2.exe']);
 
 // Encerrar processo: 1º clique vira "Confirmar?" (some sozinho em 4s), 2º clique encerra.
 document.addEventListener('click', async (e)=>{
@@ -11555,7 +11555,7 @@ function renderPanel(catId){
       <button id="activateFluxPlanBtn" class="power-plan-flux-btn">
         ${lineIcon(homeLine())}
         <span>
-          <b>Ativar plano FluxTweakers</b>
+          <b>Ativar plano CLEAN</b>
           <em>Configuração de energia própria do painel, pronta pra usar</em>
         </span>
       </button>
@@ -12749,7 +12749,7 @@ function dbEntries(){
   return (DB.apps || []).map(a => {
     const c = dbCat.get(a.name.toLowerCase());
     return c ? { pkg:a.name, name:c[1], desc:c[2], group:c[3], risk:c[4] }
-             : { pkg:a.name, name:a.name.replace(/^[^.]+\./,'').replace(/([a-z])([A-Z])/g,'$1 $2'), desc:'Sem descrição no catálogo do FluxTweakers.', group:'other', risk:'u' };
+             : { pkg:a.name, name:a.name.replace(/^[^.]+\./,'').replace(/([a-z])([A-Z])/g,'$1 $2'), desc:'Sem descrição no catálogo do CLEAN.', group:'other', risk:'u' };
   });
 }
 function dbRenderPanel(panel, cat){
@@ -12882,6 +12882,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.96', date:'02/12/2026', items:[
+    '<b>O app agora se chama CLEAN</b>, com logo nova no ícone do app, na área de trabalho, na barra de tarefas e dentro do programa. Ao passar o mouse no ícone aparece o nome e a versão.' ] },
   { v:'1.1.95', date:'01/12/2026', items:[
     '<b>Aba RAM redesenhada</b>: agora tem um mostrador de tracinhos que acende um por um até a porcentagem de memória (cache) que dá pra liberar, com o quanto está em uso no anel de dentro. Mostra total, em uso, em cache e livre, e depois de limpar diz quanto foi liberado de verdade.' ] },
   { v:'1.1.94', date:'30/11/2026', items:[
@@ -13024,7 +13026,7 @@ function wnOpen(current, entries, kicker){
   const ov = document.createElement('div');
   ov.id = 'wnOverlay';
   ov.innerHTML = `<div class="wn-card" role="dialog" aria-modal="true">
-    <div class="wn-head"><p class="wn-kicker">${kicker}</p><h2 class="wn-title">FluxTweakers <span>v${current}</span></h2></div>
+    <div class="wn-head"><p class="wn-kicker">${kicker}</p><h2 class="wn-title">CLEAN <span>v${current}</span></h2></div>
     <div class="wn-body">${entries.map(e => `<div class="wn-ver"><h4>Versão ${e.v}${e.date ? `<small>${e.date}</small>` : ''}</h4><ul>${e.items.map(t => `<li>${t}</li>`).join('')}</ul></div>`).join('')}</div>
     <div class="wn-foot"><button class="wn-btn" id="wnClose">Entendi</button></div></div>`;
   document.body.appendChild(ov);
@@ -13064,6 +13066,12 @@ async function wnCheck(){
     try{
       const v = await window.__TAURI__.app.getVersion();
       el.textContent = 'v' + v;
+      // passar o mouse no ícone mostra o nome e a versão (barra de título, menu lateral e barra de tarefas)
+      const tip = `CLEAN · versão ${v}`;
+      document.title = `CLEAN v${v}`;
+      ['titlebarBrand'].forEach(id => { const n = document.getElementById(id); if(n) n.title = tip; });
+      document.querySelectorAll('.sidebar-logo-img, .auth-logo').forEach(n => { n.title = tip; });
+      try{ window.__TAURI__.window.getCurrentWindow().setTitle(`CLEAN v${v}`); }catch(e){}
       return;
     }catch(e){}
   }

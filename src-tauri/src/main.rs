@@ -579,7 +579,7 @@ const PROTECTED_PROCESSES: &[&str] = &[
     "taskhostw.exe", "ctfmon.exe", "conhost.exe", "audiodg.exe", "spoolsv.exe",
     "msmpeng.exe", "securityhealthservice.exe", "runtimebroker.exe",
     "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe",
-    "fluxtweakers.exe", "msedgewebview2.exe",
+    "fluxtweakers.exe", "clean.exe", "msedgewebview2.exe",
 ];
 
 /// Encerra TODAS as instâncias de um app pelo nome (ex: todas as abas/processos
@@ -596,7 +596,7 @@ async fn kill_processes_by_name(name: String, state: State<'_, SysState>) -> Res
         return Err("Nome de processo inválido".to_string());
     }
     if PROTECTED_PROCESSES.iter().any(|p| p.eq_ignore_ascii_case(&name)) {
-        return Err(format!("{name} é um processo protegido (essencial do Windows ou do próprio FluxTweakers)"));
+        return Err(format!("{name} é um processo protegido (essencial do Windows ou do próprio CLEAN)"));
     }
 
     // Conta as instâncias e a memória que elas usam ANTES de encerrar.
@@ -1317,7 +1317,7 @@ async fn analyze_game(state: State<'_, SysState>, exe_path: String) -> Result<Di
         });
 
         // apps pesados (>400MB) rodando agora, exceto o próprio jogo e processos do sistema/app
-        let ignore_names = ["fluxtweakers", "system", "registry", "memory compression", &exe_name.to_lowercase()];
+        let ignore_names = ["fluxtweakers", "clean", "system", "registry", "memory compression", &exe_name.to_lowercase()];
         let mut grouped: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
         for p in sys.processes().values() {
             let name = p.name().to_string_lossy().to_string();
@@ -2183,8 +2183,26 @@ async fn run_ram_clean(mode: Option<String>) -> Result<String, String> {
         .output()
     {
         Ok(o) if o.status.success() => {
-            let text = String::from_utf8_lossy(&o.stdout);
-            !text.contains(RAM_WORKER_FLAG)
+            let text = String::from_utf8_lossy(&o.stdout).to_lowercase();
+            // O app mudou de nome e de pasta (FluxTweakers -> CLEAN): a tarefa antiga
+            // apontaria pro .exe velho. Compara só nomes ASCII (a saída do schtasks
+            // pode vir com outra codificação), pra nunca pedir permissão à toa.
+            let exe_ok = match std::env::current_exe() {
+                Ok(exe) => {
+                    let name_ok = exe
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_lowercase())
+                        .map_or(true, |n| !n.is_ascii() || text.contains(&n));
+                    let dir_ok = exe
+                        .parent()
+                        .and_then(|d| d.file_name())
+                        .map(|n| n.to_string_lossy().to_lowercase())
+                        .map_or(true, |n| !n.is_ascii() || text.contains(&n));
+                    name_ok && dir_ok
+                }
+                Err(_) => true,
+            };
+            !(text.contains(RAM_WORKER_FLAG) && exe_ok)
         }
         _ => true,
     };
@@ -2811,7 +2829,7 @@ async fn apptuner_action(app_id: String, action: String, close_first: bool) -> R
                     changed += tuner_set_priority(p, "High")?;
                 }
                 if changed == 0 {
-                    Err(format!("Não consegui alterar o {} (tente abrir o FluxTweakers como administrador)", def.name))
+                    Err(format!("Não consegui alterar o {} (tente abrir o CLEAN como administrador)", def.name))
                 } else {
                     Ok(format!("{}: prioridade alta aplicada em {} processo(s) — vale até fechar o app", def.name, changed))
                 }
@@ -4776,7 +4794,7 @@ async fn overlay_step(app: tauri::AppHandle, step: String) -> Result<GameStepRes
         "create" => {
             if app.get_webview_window(OVERLAY_LABEL).is_some() { return res("Janela da mira já existia — reaproveitada"); }
             tauri::WebviewWindowBuilder::new(&app, OVERLAY_LABEL, tauri::WebviewUrl::App("overlay.html".into()))
-                .title("FluxTweakers - Mira")
+                .title("CLEAN - Mira")
                 .inner_size(OVERLAY_SIZE, OVERLAY_SIZE)
                 .decorations(false)
                 .transparent(true)
@@ -6565,7 +6583,7 @@ impl PawnIo {
             let e = unsafe { pio_last_error() };
             return Err(match e {
                 2 | 3 => "O PawnIO não está instalado".to_string(),
-                5 => "Acesso negado: abra o FluxTweakers como administrador".to_string(),
+                5 => "Acesso negado: abra o CLEAN como administrador".to_string(),
                 _ => format!("Não consegui abrir o PawnIO (erro {e})"),
             });
         }
@@ -7489,17 +7507,39 @@ fn main() {
                 }
             }
 
+            // O app se chamava FluxTweakers: se o início automático antigo ainda existir,
+            // remove e liga o novo, pra ele continuar abrindo sozinho com o Windows.
+            #[cfg(target_os = "windows")]
+            {
+                use tauri_plugin_autostart::ManagerExt;
+                let run_key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+                let had_legacy = Command::new("reg")
+                    .args(["query", run_key, "/v", "FluxTweakers"])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .output()
+                    .map(|o| o.status.success())
+                    .unwrap_or(false);
+                if had_legacy {
+                    let _ = Command::new("reg")
+                        .args(["delete", run_key, "/v", "FluxTweakers", "/f"])
+                        .creation_flags(CREATE_NO_WINDOW)
+                        .output();
+                    let _ = app.autolaunch().enable();
+                }
+            }
+
             // Ícone na bandeja do sistema com menu (Mostrar / Sair) — permite
             // reabrir o app quando ele estiver minimizado em segundo plano.
             use tauri::menu::{Menu, MenuItem};
             use tauri::tray::TrayIconBuilder;
-            let show_item = MenuItem::with_id(app, "show", "Mostrar FluxTweakers", true, None::<&str>)?;
+            let show_item = MenuItem::with_id(app, "show", "Mostrar CLEAN", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
             let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;
             let default_icon = app.default_window_icon().cloned();
+            let tray_tip = format!("CLEAN v{}", app.package_info().version);
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
-                .tooltip("FluxTweakers")
+                .tooltip(&tray_tip)
                 .on_menu_event(|app, event| {
                     match event.id.as_ref() {
                         "show" => {

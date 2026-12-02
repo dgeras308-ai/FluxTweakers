@@ -1,7 +1,7 @@
 [package]
 name = "fluxtweakers"
 version = "1.0.0"
-description = "FluxTweakers — Painel de Otimização Windows"
+description = "CLEAN — Painel de Otimização Windows"
 authors = ["Marcos"]
 edition = "2021"
 
