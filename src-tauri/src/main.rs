@@ -7535,7 +7535,13 @@ fn main() {
             let show_item = MenuItem::with_id(app, "show", "Mostrar CLEAN", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
             let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;
-            let default_icon = app.default_window_icon().cloned();
+            // Ícone do CLEAN definido por código (RGBA 128x128 embutido): garante a logo na
+            // barra de tarefas com o app aberto e na bandeja, sem depender do formato do .ico.
+            let app_icon = || tauri::image::Image::new(include_bytes!("../icons/window-128.rgba"), 128, 128);
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.set_icon(app_icon());
+            }
+            let default_icon = Some(app_icon());
             let tray_tip = format!("CLEAN v{}", app.package_info().version);
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
