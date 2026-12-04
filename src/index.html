@@ -11352,12 +11352,12 @@ document.addEventListener('click', (e)=>{
     return;
   }
   if(e.target?.id === 'ramActWorkingset'){
-    e.target.textContent = 'Reduzindo...';
-    triggerRamClean(false, 'workingset', 'ramActWorkingsetResult').finally(()=>{ e.target.textContent = 'Reduzir em uso'; loadRamDashboard(); });
+    e.target.textContent = 'Liberando...';
+    triggerRamClean(false, 'full', 'ramActWorkingsetResult').finally(()=>{ e.target.textContent = 'Liberar memória'; loadRamDashboard(); });
   }
   if(e.target?.id === 'ramActStandby'){
     e.target.textContent = 'Limpando...';
-    triggerRamClean(false, 'standby', 'ramActStandbyResult').finally(()=>{ e.target.textContent = 'Limpar cache'; loadRamDashboard(); });
+    triggerRamClean(false, 'standby', 'ramActStandbyResult').finally(()=>{ e.target.textContent = 'Só limpar cache'; loadRamDashboard(); });
   }
 });
 
@@ -11578,13 +11578,13 @@ function renderPanel(catId){
           <p class="rd-sub" id="ramSub"></p>
           <div class="rd-stats" id="ramStats"></div>
           <div class="rd-actions">
-            <button class="rd-btn primary" id="ramActStandby">Limpar cache</button>
-            <button class="rd-btn" id="ramActWorkingset">Reduzir em uso</button>
+            <button class="rd-btn primary" id="ramActWorkingset">Liberar memória</button>
+            <button class="rd-btn" id="ramActStandby">Só limpar cache</button>
             <span class="rd-freed" id="ramFreed" hidden></span>
           </div>
           <p class="ram-act-result" id="ramActStandbyResult"></p>
           <p class="ram-act-result" id="ramActWorkingsetResult"></p>
-          <p class="ram-pressure-safety">Só cache seguro e memória que os programas não estão usando agora. Nenhum programa aberto é fechado.</p>
+          <p class="ram-pressure-safety">Libera a memória dos programas abertos e o cache, sem fechar nenhum. Eles podem levar um instante pra recarregar o que precisarem.</p>
         </div>
       </div>
       <div class="ram-processes-card">
@@ -12882,6 +12882,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.98', date:'03/12/2026', items:[
+    '<b>Limpeza de RAM corrigida</b>: o erro "A limpeza não respondeu a tempo" acontecia porque a tarefa de limpeza ainda apontava pro app antigo (FluxTweakers). Agora o app detecta isso e recria a tarefa (pede a permissão de administrador uma vez). O botão <b>Liberar memória</b> agora faz a limpeza completa (tira da RAM o que os programas não usam, grava o que estava modificado e esvazia o cache) e mostra quanto foi liberado de verdade, sem fechar nenhum programa. A logo do CLEAN também foi centralizada pelo C no ícone e dentro do app.' ] },
   { v:'1.1.97', date:'03/12/2026', items:[
     '<b>Logo do CLEAN na barra de tarefas com o app aberto</b>: o ícone do Windows agora usa o formato clássico e o app também define o ícone da janela e da bandeja direto no código.' ] },
   { v:'1.1.96', date:'02/12/2026', items:[

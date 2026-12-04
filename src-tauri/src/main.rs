@@ -1936,6 +1936,46 @@ fn trim_all_working_sets() -> u32 {
     trimmed
 }
 
+/// Manda um comando da "memory list" do Windows (NtSetSystemInformation).
+/// 3 = gravar no disco a lista de páginas modificadas; 4 = esvaziar a Standby List.
+/// Precisa do privilégio SeProfileSingleProcessPrivilege (o worker roda elevado).
+#[cfg(target_os = "windows")]
+fn memory_list_command(command: i32) -> Result<(), String> {
+    unsafe {
+        const TOKEN_ADJUST_PRIVILEGES: u32 = 0x20;
+        const TOKEN_QUERY: u32 = 0x8;
+        let mut h_token: isize = 0;
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut h_token) == 0 {
+            return Err("Não consegui abrir o token do processo".to_string());
+        }
+        let name_wide: Vec<u16> = "SeProfileSingleProcessPrivilege\0".encode_utf16().collect();
+        let mut luid = Luid { low_part: 0, high_part: 0 };
+        LookupPrivilegeValueW(std::ptr::null(), name_wide.as_ptr(), &mut luid);
+        let mut priv_struct = TokenPrivileges {
+            privilege_count: 1,
+            privileges: LuidAndAttributes { luid, attributes: 0x2 },
+        };
+        AdjustTokenPrivileges(h_token, 0, &mut priv_struct, 0, std::ptr::null_mut(), std::ptr::null_mut());
+        CloseHandle(h_token);
+        let proc_addr = match load_ntdll_proc(b"NtSetSystemInformation\0") {
+            Some(a) => a,
+            None => return Err("NtSetSystemInformation não encontrado".to_string()),
+        };
+        let nt_set_system_information: extern "system" fn(i32, *mut i32, u32) -> i32 =
+            std::mem::transmute(proc_addr);
+        let mut cmd = command;
+        let status = nt_set_system_information(80, &mut cmd, 4);
+        if status == 0 { Ok(()) } else { Err(format!("status={status}")) }
+    }
+}
+
+/// Memória realmente LIVRE agora (disponível menos a Standby List, que o Windows
+/// já conta como disponível). É o número "Livre" do Gerenciador de Tarefas.
+#[cfg(target_os = "windows")]
+fn free_phys_mb() -> u64 {
+    available_phys_mb().saturating_sub(standby_list_mb().unwrap_or(0))
+}
+
 /// "Limpar cache": purga a Standby List inteira via uma API não documentada
 /// do Windows (NtSetSystemInformation). Precisa habilitar antes o privilégio
 /// SeProfileSingleProcessPrivilege no token do processo — se o Windows negar
@@ -2092,16 +2132,34 @@ fn ram_clean_worker_entrypoint() {
     // processo, não a standby list) — usamos memória disponível ali.
     let standby_before = if mode != "workingset" { standby_list_mb() } else { None };
     let avail_before = available_phys_mb();
+    let free_before = free_phys_mb();
 
-    let trimmed_result: Result<u32, String> = if mode == "workingset" {
-        Ok(trim_all_working_sets())
-    } else {
-        purge_standby_list()
+    let trimmed_result: Result<u32, String> = match mode.as_str() {
+        "workingset" => Ok(trim_all_working_sets()),
+        "full" => {
+            // Limpeza completa, sem fechar nenhum programa:
+            // 1) tira da RAM o que cada programa não está usando agora;
+            // 2) grava no disco as páginas modificadas (senão elas ficam presas);
+            // 3) esvazia o cache. É isso que devolve GBs livres de verdade.
+            let t = trim_all_working_sets();
+            let _ = memory_list_command(3);
+            let _ = memory_list_command(4);
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            Ok(t)
+        }
+        _ => purge_standby_list(),
     };
 
     let content = match trimmed_result {
         Ok(trimmed) => {
-            let freed = if let (Some(before), Some(after)) = (standby_before, standby_list_mb()) {
+            let freed = if mode == "full" {
+                let from_free = free_phys_mb().saturating_sub(free_before);
+                let from_standby = match (standby_before, standby_list_mb()) {
+                    (Some(b), Some(a)) => b.saturating_sub(a),
+                    _ => 0,
+                };
+                from_free.max(from_standby)
+            } else if let (Some(before), Some(after)) = (standby_before, standby_list_mb()) {
                 before.saturating_sub(after)
             } else {
                 let after = available_phys_mb();
@@ -2158,6 +2216,50 @@ fn setup_ram_cleaner() -> Result<String, String> {
     }
 }
 
+/// A tarefa agendada existe E aponta pro executável que está rodando agora?
+/// (Depois de trocar de pasta/nome — FluxTweakers -> CLEAN — a antiga aponta
+/// pro .exe velho e o worker nunca roda.) Compara o caminho completo quando ele
+/// é ASCII; senão compara "\\pasta\\arquivo" (a saída do schtasks pode vir em
+/// outra codificação, e aí não dá pra comparar acentos).
+#[cfg(target_os = "windows")]
+fn ram_task_is_current() -> bool {
+    match Command::new("schtasks")
+        .args(["/Query", "/TN", RAM_CLEAN_TASK_NAME, "/V", "/FO", "LIST"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    {
+        Ok(o) if o.status.success() => {
+            let text = String::from_utf8_lossy(&o.stdout).to_lowercase();
+            if !text.contains(RAM_WORKER_FLAG) {
+                return false;
+            }
+            match std::env::current_exe() {
+                Ok(exe) => {
+                    let full = exe.to_string_lossy().to_lowercase();
+                    if full.is_ascii() {
+                        return text.contains(&full);
+                    }
+                    let file = exe
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_lowercase())
+                        .unwrap_or_default();
+                    let dir = exe
+                        .parent()
+                        .and_then(|d| d.file_name())
+                        .map(|n| n.to_string_lossy().to_lowercase())
+                        .unwrap_or_default();
+                    if !file.is_empty() && !dir.is_empty() && file.is_ascii() && dir.is_ascii() {
+                        return text.contains(&format!("\\{}\\{}", dir, file));
+                    }
+                    true
+                }
+                Err(_) => true,
+            }
+        }
+        _ => false,
+    }
+}
+
 /// Dispara a limpeza (roda a tarefa agendada já configurada, que por sua vez
 /// relança o próprio exe em modo worker). Não pede UAC de novo — a tarefa já
 /// "nasceu" elevada. Espera o resultado real gravado pelo worker.
@@ -2177,35 +2279,7 @@ async fn run_ram_clean(mode: Option<String>) -> Result<String, String> {
     // versão antiga do app tem essa tarefa apontando pro PowerShell antigo —
     // sem checar o conteúdo, ela nunca seria substituída pela versão nativa.
     #[cfg(target_os = "windows")]
-    let task_needs_setup = match Command::new("schtasks")
-        .args(["/Query", "/TN", RAM_CLEAN_TASK_NAME, "/V", "/FO", "LIST"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-    {
-        Ok(o) if o.status.success() => {
-            let text = String::from_utf8_lossy(&o.stdout).to_lowercase();
-            // O app mudou de nome e de pasta (FluxTweakers -> CLEAN): a tarefa antiga
-            // apontaria pro .exe velho. Compara só nomes ASCII (a saída do schtasks
-            // pode vir com outra codificação), pra nunca pedir permissão à toa.
-            let exe_ok = match std::env::current_exe() {
-                Ok(exe) => {
-                    let name_ok = exe
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_lowercase())
-                        .map_or(true, |n| !n.is_ascii() || text.contains(&n));
-                    let dir_ok = exe
-                        .parent()
-                        .and_then(|d| d.file_name())
-                        .map(|n| n.to_string_lossy().to_lowercase())
-                        .map_or(true, |n| !n.is_ascii() || text.contains(&n));
-                    name_ok && dir_ok
-                }
-                Err(_) => true,
-            };
-            !(text.contains(RAM_WORKER_FLAG) && exe_ok)
-        }
-        _ => true,
-    };
+    let task_needs_setup = !ram_task_is_current();
 
     #[cfg(not(target_os = "windows"))]
     let task_needs_setup = false;
@@ -2218,6 +2292,12 @@ async fn run_ram_clean(mode: Option<String>) -> Result<String, String> {
         tokio::task::spawn_blocking(setup_ram_cleaner)
             .await
             .map_err(|e| format!("Falha interna ao preparar a limpeza: {e}"))??;
+        // Se a pessoa negou a janela de permissão do Windows, a tarefa continua
+        // apontando pro executável antigo: avisa na hora em vez de esperar 30 s.
+        #[cfg(target_os = "windows")]
+        if !ram_task_is_current() {
+            return Err("A limpeza precisa de permissão de administrador (uma vez só). Confirme a janela do Windows e tente de novo".to_string());
+        }
     }
 
     #[cfg(target_os = "windows")]
@@ -2253,7 +2333,9 @@ async fn run_ram_clean(mode: Option<String>) -> Result<String, String> {
             if let Some(rest) = content.strip_prefix("OK|") {
                 let freed_part = rest.split('|').next().unwrap_or("0");
                 let freed_mb: i64 = freed_part.parse().unwrap_or(0);
-                return Ok(if freed_mb > 0 {
+                return Ok(if freed_mb >= 1024 {
+                    format!("RAM limpa — cerca de {} GB liberados", format!("{:.1}", freed_mb as f64 / 1024.0).replace('.', ","))
+                } else if freed_mb > 0 {
                     format!("RAM limpa — cerca de {freed_mb} MB liberados")
                 } else {
                     "RAM limpa (cache já estava baixo, pouco a liberar)".to_string()
