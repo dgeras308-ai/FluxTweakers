@@ -854,7 +854,10 @@ async fn compute_system_stats(
     // do sysinfo (que usa o contador clássico "% Processor Time" e por isso
     // não reflete o turbo boost do jeito que o Windows mostra na tela).
     // A RAM continua 100% como estava, sem nenhuma mudança.
-    let reported_cpu_percent = cpu_utility.unwrap_or(cpu_percent);
+    let reported_cpu_percent = match cpu_utility {
+        Some(u) if u > 0.0 || cpu_percent < 3.0 => u,
+        _ => cpu_percent,
+    };
 
     Ok(SystemStats {
         cpu_percent: (reported_cpu_percent * 10.0).round() / 10.0,
@@ -888,8 +891,11 @@ async fn compute_system_stats(
 #[cfg(target_os = "windows")]
 struct PdhMonitor {
     query: isize,
-    disk_counter: isize,
-    cpu_counter: isize,
+    /// Disco: "% Idle Time" (disk_is_idle = true, atividade = 100 - idle) ou, se
+    /// esse não existir nesse PC, "% Disk Time" (já é a atividade).
+    disk_counter: Option<isize>,
+    disk_is_idle: bool,
+    cpu_counter: Option<isize>,
     /// "% Processor Utility" — o contador que o Gerenciador de Tarefas
     /// realmente usa pro número de CPU desde o Windows 10/11 recente
     /// (diferente do "% Processor Time" clássico, que o sysinfo usa). Ele
@@ -1005,19 +1011,36 @@ fn init_pdh_monitor() -> Option<PdhMonitor> {
             }
         };
 
-        let disk_counter = add_counter(r"\PhysicalDisk(_Total)\% Idle Time")?;
-        let cpu_counter = add_counter(r"\Processor Information(_Total)\% Processor Performance")?;
+        // Todos os contadores são OPCIONAIS: antes, se um só deles (como a
+        // frequência da CPU) não existisse nesse PC, o monitor inteiro deixava de
+        // iniciar e disco/GPU ficavam sem leitura pra sempre.
+        let (disk_counter, disk_is_idle) = match add_counter(r"\PhysicalDisk(_Total)\% Idle Time") {
+            Some(c) => (Some(c), true),
+            None => (add_counter(r"\PhysicalDisk(_Total)\% Disk Time"), false),
+        };
+        let cpu_counter = add_counter(r"\Processor Information(_Total)\% Processor Performance");
         let cpu_utility_counter = add_counter(r"\Processor Information(_Total)\% Processor Utility");
         let gpu_counter = add_counter(r"\GPU Engine(*)\Utilization Percentage");
+
+        if disk_counter.is_none() && cpu_counter.is_none() && cpu_utility_counter.is_none() && gpu_counter.is_none() {
+            return None;
+        }
+
+        // Duas coletas já na abertura, com um respiro entre elas: assim o PRIMEIRO
+        // número que a tela recebe já é real (antes vinha tudo zerado/"–").
+        PdhCollectQueryData(query);
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        PdhCollectQueryData(query);
 
         Some(PdhMonitor {
             query,
             disk_counter,
+            disk_is_idle,
             cpu_counter,
             cpu_utility_counter,
             gpu_counter,
             base_mhz: read_base_cpu_mhz(),
-            primed: false,
+            primed: true,
         })
     }
 }
@@ -1120,10 +1143,12 @@ fn read_pdh_metrics(
         return (None, None, None, None);
     }
 
-    let disk_idle = read_pdh_single(pdh.disk_counter);
-    let disk_active = disk_idle.map(|idle| 100.0 - idle);
+    let disk_active = pdh
+        .disk_counter
+        .and_then(read_pdh_single)
+        .map(|v| (if pdh.disk_is_idle { 100.0 - v } else { v }).clamp(0.0, 100.0));
 
-    let cpu_perf = read_pdh_single(pdh.cpu_counter);
+    let cpu_perf = pdh.cpu_counter.and_then(read_pdh_single);
     let cpu_mhz = match (cpu_perf, pdh.base_mhz) {
         (Some(perf), Some(base)) => Some(base * perf / 100.0),
         _ => None,
@@ -1827,6 +1852,13 @@ extern "system" {
 #[link(name = "advapi32")]
 extern "system" {
     fn OpenProcessToken(h: isize, access: u32, out_token: *mut isize) -> i32;
+    fn GetTokenInformation(
+        token: isize,
+        info_class: u32,
+        info: *mut core::ffi::c_void,
+        info_len: u32,
+        return_len: *mut u32,
+    ) -> i32;
     fn LookupPrivilegeValueW(system_name: *const u16, name: *const u16, luid: *mut Luid) -> i32;
     fn AdjustTokenPrivileges(
         token: isize,
@@ -2126,15 +2158,71 @@ fn ram_clean_worker_entrypoint() {
         .unwrap_or_else(|_| "standby".to_string());
     let mode = mode.trim().to_string();
 
-    // No modo "standby" medimos o tamanho real da Standby List antes/depois
-    // (é isso que realmente mostra quantos GB foram liberados). No modo
-    // "workingset" isso não se aplica (o que muda é o working set de cada
-    // processo, não a standby list) — usamos memória disponível ali.
+    let content = ram_clean_compute(&mode);
+    let _ = fs::write(&result_path, content);
+}
+
+/// O app está rodando como administrador agora? Se sim, a limpeza roda direto aqui,
+/// sem tarefa agendada, sem pedir permissão e sem esperar arquivo de resultado.
+#[cfg(target_os = "windows")]
+fn is_process_elevated() -> bool {
+    unsafe {
+        let mut h_token: isize = 0;
+        if OpenProcessToken(GetCurrentProcess(), 0x8 /* TOKEN_QUERY */, &mut h_token) == 0 {
+            return false;
+        }
+        let mut elevation: u32 = 0;
+        let mut ret_len: u32 = 0;
+        let ok = GetTokenInformation(
+            h_token,
+            20, // TokenElevation
+            &mut elevation as *mut u32 as *mut core::ffi::c_void,
+            4,
+            &mut ret_len,
+        );
+        CloseHandle(h_token);
+        ok != 0 && elevation != 0
+    }
+}
+
+/// Só uma limpeza de RAM por vez (dois cliques seguidos, ou o automático junto
+/// com um clique, brigavam pelo mesmo arquivo de resultado e davam erro).
+static RAM_CLEAN_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+struct RamBusyGuard;
+impl Drop for RamBusyGuard {
+    fn drop(&mut self) {
+        RAM_CLEAN_BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Transforma o texto do resultado ("OK|MB|..." ou "ERRO|...") na mensagem final.
+fn ram_result_message(content: &str) -> Option<Result<String, String>> {
+    let content = content.trim();
+    if let Some(rest) = content.strip_prefix("OK|") {
+        let freed_part = rest.split('|').next().unwrap_or("0");
+        let freed_mb: i64 = freed_part.parse().unwrap_or(0);
+        Some(Ok(if freed_mb >= 1024 {
+            format!("RAM limpa — cerca de {} GB liberados", format!("{:.1}", freed_mb as f64 / 1024.0).replace('.', ","))
+        } else if freed_mb > 0 {
+            format!("RAM limpa — cerca de {freed_mb} MB liberados")
+        } else {
+            "RAM limpa (cache já estava baixo, pouco a liberar)".to_string()
+        }))
+    } else if let Some(err) = content.strip_prefix("ERRO|") {
+        Some(Err(format!("O Windows recusou a limpeza ({err})")))
+    } else {
+        None
+    }
+}
+
+/// O trabalho da limpeza em si (precisa estar elevado). Devolve o texto do resultado.
+#[cfg(target_os = "windows")]
+fn ram_clean_compute(mode: &str) -> String {
     let standby_before = if mode != "workingset" { standby_list_mb() } else { None };
     let avail_before = available_phys_mb();
     let free_before = free_phys_mb();
 
-    let trimmed_result: Result<u32, String> = match mode.as_str() {
+    let trimmed_result: Result<u32, String> = match mode {
         "workingset" => Ok(trim_all_working_sets()),
         "full" => {
             // Limpeza completa, sem fechar nenhum programa:
@@ -2150,7 +2238,7 @@ fn ram_clean_worker_entrypoint() {
         _ => purge_standby_list(),
     };
 
-    let content = match trimmed_result {
+    match trimmed_result {
         Ok(trimmed) => {
             let freed = if mode == "full" {
                 let from_free = free_phys_mb().saturating_sub(free_before);
@@ -2162,14 +2250,12 @@ fn ram_clean_worker_entrypoint() {
             } else if let (Some(before), Some(after)) = (standby_before, standby_list_mb()) {
                 before.saturating_sub(after)
             } else {
-                let after = available_phys_mb();
-                after.saturating_sub(avail_before)
+                available_phys_mb().saturating_sub(avail_before)
             };
             format!("OK|{freed}|trimmed={trimmed}")
         }
         Err(e) => format!("ERRO|{e}"),
-    };
-    let _ = fs::write(&result_path, content);
+    }
 }
 
 /// Registra a Tarefa Agendada elevada (dispara o próprio exe em modo worker)
@@ -2266,9 +2352,26 @@ fn ram_task_is_current() -> bool {
 /// `mode`: "standby" (cache padrão) ou "workingset" (reduzir em uso).
 #[tauri::command]
 async fn run_ram_clean(mode: Option<String>) -> Result<String, String> {
+    if RAM_CLEAN_BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err("Já tem uma limpeza em andamento. Aguarde terminar.".to_string());
+    }
+    let _busy = RamBusyGuard;
     let dir = std::env::temp_dir().join("FluxTweakers");
     let _ = fs::create_dir_all(&dir);
     let mode_str = mode.unwrap_or_else(|| "standby".to_string());
+
+    // App já está como administrador: limpa direto aqui, sem tarefa agendada,
+    // sem janela de permissão e sem esperar arquivo (o caminho mais confiável).
+    #[cfg(target_os = "windows")]
+    if is_process_elevated() {
+        let m = mode_str.clone();
+        let content = tokio::task::spawn_blocking(move || ram_clean_compute(&m))
+            .await
+            .map_err(|e| format!("Falha interna na limpeza: {e}"))?;
+        return ram_result_message(&content)
+            .unwrap_or_else(|| Err("A limpeza terminou sem resultado".to_string()));
+    }
+
     let _ = fs::write(dir.join("ram_action_mode.txt"), &mode_str);
 
     let result_path = dir.join("ram_clean_result.txt");
@@ -2326,26 +2429,21 @@ async fn run_ram_clean(mode: Option<String>) -> Result<String, String> {
     // margem generosa porque o Agendador de Tarefas do Windows não garante
     // velocidade nenhuma pra REALMENTE disparar o processo depois do
     // "schtasks /Run" (isso é assíncrono).
-    for _ in 0..150 {
+    // A limpeza completa grava no disco as páginas modificadas e pode levar bem
+    // mais que a de cache; por isso o tempo de espera é maior nesse modo.
+    let max_polls: u32 = if mode_str == "full" { 600 } else { 200 };
+    for _ in 0..max_polls {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         if let Ok(content) = fs::read_to_string(&result_path) {
-            let content = content.trim();
-            if let Some(rest) = content.strip_prefix("OK|") {
-                let freed_part = rest.split('|').next().unwrap_or("0");
-                let freed_mb: i64 = freed_part.parse().unwrap_or(0);
-                return Ok(if freed_mb >= 1024 {
-                    format!("RAM limpa — cerca de {} GB liberados", format!("{:.1}", freed_mb as f64 / 1024.0).replace('.', ","))
-                } else if freed_mb > 0 {
-                    format!("RAM limpa — cerca de {freed_mb} MB liberados")
-                } else {
-                    "RAM limpa (cache já estava baixo, pouco a liberar)".to_string()
-                });
-            } else if let Some(err) = content.strip_prefix("ERRO|") {
-                return Err(format!("O Windows recusou a limpeza ({err})"));
+            if let Some(r) = ram_result_message(&content) {
+                return r;
             }
         }
     }
 
+    if mode_str == "full" {
+        return Err("A limpeza completa está demorando mais que o normal. Aguarde um instante e confira o painel antes de tentar de novo".to_string());
+    }
     Err("A limpeza não respondeu a tempo — tente de novo".to_string())
 }
 
@@ -7569,11 +7667,33 @@ fn main() {
             {
                 let app_handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
+                    let mut empty_ticks: u32 = 0;
                     loop {
                         tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
                         let sys_state = app_handle.state::<SysState>();
                         let pdh_state = app_handle.state::<PdhState>();
-                        if let Ok(stats) = compute_system_stats(&sys_state, &pdh_state, true).await {
+                        // Limite de tempo: se uma leitura travar, o painel não congela pra sempre.
+                        let res = tokio::time::timeout(
+                            std::time::Duration::from_secs(5),
+                            compute_system_stats(&sys_state, &pdh_state, true),
+                        )
+                        .await;
+                        if let Ok(Ok(stats)) = res {
+                            // Disco e GPU sem leitura por vários ciclos seguidos: o canal do
+                            // Windows (PDH) falhou ou nunca abriu. Tenta abrir de novo.
+                            #[cfg(target_os = "windows")]
+                            {
+                                if stats.disk_active_pct.is_none() && stats.gpu_percent.is_none() {
+                                    empty_ticks += 1;
+                                    if empty_ticks >= 5 {
+                                        empty_ticks = 0;
+                                        let fresh = tokio::task::spawn_blocking(init_pdh_monitor).await.ok().flatten();
+                                        *pdh_state.0.lock().unwrap() = fresh;
+                                    }
+                                } else {
+                                    empty_ticks = 0;
+                                }
+                            }
                             let _ = app_handle.emit("system-stats", stats);
                         }
                     }

@@ -109,7 +109,7 @@
   .rd-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px;}
   .rd-stat{padding:11px 13px;border-radius:12px;background:var(--item-bg);border:1px solid var(--item-border);} .rd-stat span{display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:800;letter-spacing:.09em;color:var(--muted);} .rd-stat span i{width:7px;height:7px;border-radius:50%;display:inline-block;} .rd-stat b{display:block;margin-top:5px;font-family:var(--mono);font-size:17px;color:var(--text);}
   .rd-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-  .rd-btn{padding:11px 20px;border-radius:11px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:var(--text);background:var(--item-bg);border:1px solid var(--border);transition:transform .15s,border-color .15s,box-shadow .15s,filter .15s;} .rd-btn:hover{border-color:var(--accent);transform:translateY(-1px);} .rd-btn:active{transform:scale(.97);}
+  .rd-btn{padding:11px 20px;border-radius:11px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:var(--text);background:var(--item-bg);border:1px solid var(--border);transition:transform .15s,border-color .15s,box-shadow .15s,filter .15s;} .rd-btn:hover{border-color:var(--accent);transform:translateY(-1px);} .rd-btn:active{transform:scale(.97);} .rd-btn:disabled{opacity:.55;cursor:progress;transform:none;}
   .rd-btn.primary{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2,var(--accent)));border-color:transparent;box-shadow:0 10px 24px -12px var(--accent);} .rd-btn.primary:hover{filter:brightness(1.1);}
   .rd-freed{font-size:12px;font-weight:800;color:#22c55e;padding:7px 13px;border-radius:99px;background:color-mix(in srgb,#22c55e 13%,transparent);border:1px solid color-mix(in srgb,#22c55e 32%,transparent);} .rd-freed[hidden]{display:none;} .rd-freed.pop{animation:rdPop .5s cubic-bezier(.34,1.56,.64,1);}
   @keyframes rdPop{from{transform:scale(.6);opacity:0;}to{transform:none;opacity:1;}}
@@ -9739,6 +9739,7 @@ function updateHomeScoreRing(score){
 // verdade agora roda dentro do próprio programa (sempre ativo).
 function renderHomeStats(stats){
   if (!window.__TAURI__) return;
+  if (!stats || typeof stats.cpu_percent !== 'number' || typeof stats.ram_percent !== 'number') return;
   if (document.getElementById('appContent').hidden) return;
   const panel = document.getElementById('panel-home');
   if (!panel || !panel.classList.contains('active')) return;
@@ -9752,20 +9753,21 @@ function renderHomeStats(stats){
     const gpuKnown = (window.__lastGpuPct !== undefined && window.__lastGpuPct !== null);
     const gpuVal = gpuKnown ? Math.round(window.__lastGpuPct) : null;
     // Atividade real do disco (o mesmo número do Gerenciador de Tarefas), não
-    // quanto o disco está cheio. Se ainda não leu, mostra 0 até a 1ª leitura.
-    const diskVal = (window.__lastDiskActive !== undefined && window.__lastDiskActive !== null)
-      ? Math.round(window.__lastDiskActive) : 0;
+    // quanto o disco está cheio. Sem leitura mostra "—" (antes mostrava 0% falso).
+    const diskKnown = (window.__lastDiskActive !== undefined && window.__lastDiskActive !== null);
+    const diskVal = diskKnown ? Math.round(window.__lastDiskActive) : null;
 
     document.getElementById('homeStatCpuVal').textContent = `${cpuVal}%`;
     document.getElementById('homeStatCpuBar').style.width = `${cpuVal}%`;
     document.getElementById('homeStatRamVal').textContent = `${ramVal}%`;
     document.getElementById('homeStatRamBar').style.width = `${ramVal}%`;
-    document.getElementById('homeStatDiskVal').textContent = `${diskVal}%`;
-    document.getElementById('homeStatDiskBar').style.width = `${diskVal}%`;
-    document.getElementById('homeStatGpuVal').textContent = gpuKnown ? `${gpuVal}%` : '–';
+    document.getElementById('homeStatDiskVal').textContent = diskKnown ? `${diskVal}%` : '—';
+    document.getElementById('homeStatDiskBar').style.width = `${diskVal ?? 0}%`;
+    document.getElementById('homeStatGpuVal').textContent = gpuKnown ? `${gpuVal}%` : '—';
     document.getElementById('homeStatGpuBar').style.width = `${gpuVal ?? 0}%`;
 
-    const score = 100 - Math.round((cpuVal + ramVal + diskVal) / 3);
+    const parts = [cpuVal, ramVal].concat(diskKnown ? [diskVal] : []);
+    const score = 100 - Math.round(parts.reduce((a, b) => a + b, 0) / parts.length);
     updateHomeScoreRing(score);
   }catch(err){
     console.log('Stats do dashboard indisponíveis:', err);
@@ -11196,11 +11198,21 @@ function renderLiveMonitor(stats){
 // loop de monitoramento do Rust (roda sempre, mesmo com a janela em segundo
 // plano) e atualiza tanto a Home quanto a aba RAM ao mesmo tempo.
 if (window.__TAURI__){
-  window.__TAURI__.event.listen('system-stats', (event) => {
-    renderHomeStats(event.payload);
-    renderLiveMonitor(event.payload);
-    if (typeof window.perfOnStats === 'function') window.perfOnStats(event.payload);
-  });
+  const applyStats = (st) => {
+    window.__statsAt = Date.now();
+    renderHomeStats(st);
+    renderLiveMonitor(st);
+    if (typeof window.perfOnStats === 'function') window.perfOnStats(st);
+  };
+  window.__statsAt = Date.now();
+  window.__TAURI__.event.listen('system-stats', (event) => applyStats(event.payload));
+  // Reforço: se os números pararem de chegar por alguns segundos (o monitor em
+  // segundo plano travou ou o evento se perdeu), busca direto, em vez de deixar
+  // a tela congelada em 0% / "—".
+  setInterval(() => {
+    if (document.hidden || Date.now() - window.__statsAt < 3500) return;
+    window.__TAURI__.core.invoke('get_system_stats', { includeGpu: true }).then(applyStats).catch(() => {});
+  }, 2000);
 }
 
 // ---------- Mostrador de tracinhos da aba RAM ----------
@@ -11353,11 +11365,13 @@ document.addEventListener('click', (e)=>{
   }
   if(e.target?.id === 'ramActWorkingset'){
     e.target.textContent = 'Liberando...';
-    triggerRamClean(false, 'full', 'ramActWorkingsetResult').finally(()=>{ e.target.textContent = 'Liberar memória'; loadRamDashboard(); });
+    document.querySelectorAll('#ramActWorkingset,#ramActStandby').forEach(b => { b.disabled = true; });
+    triggerRamClean(false, 'full', 'ramActWorkingsetResult').finally(()=>{ e.target.textContent = 'Liberar memória'; document.querySelectorAll('#ramActWorkingset,#ramActStandby').forEach(b => { b.disabled = false; }); loadRamDashboard(); });
   }
   if(e.target?.id === 'ramActStandby'){
     e.target.textContent = 'Limpando...';
-    triggerRamClean(false, 'standby', 'ramActStandbyResult').finally(()=>{ e.target.textContent = 'Só limpar cache'; loadRamDashboard(); });
+    document.querySelectorAll('#ramActWorkingset,#ramActStandby').forEach(b => { b.disabled = true; });
+    triggerRamClean(false, 'standby', 'ramActStandbyResult').finally(()=>{ e.target.textContent = 'Só limpar cache'; document.querySelectorAll('#ramActWorkingset,#ramActStandby').forEach(b => { b.disabled = false; }); loadRamDashboard(); });
   }
 });
 
@@ -12882,6 +12896,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.99', date:'04/12/2026', items:[
+    '<b>Medidores da Início com valores reais</b>: CPU, RAM, disco e GPU agora já mostram a leitura real logo ao abrir (o monitor do Windows é aquecido na inicialização e se recupera sozinho se falhar). Quando uma leitura não existe, aparece "—" em vez de um 0% falso. <b>Limpeza de RAM mais confiável</b>: se o app já está como administrador, limpa direto, sem tarefa agendada; uma limpeza por vez; e a limpeza completa espera o tempo que precisar.' ] },
   { v:'1.1.98', date:'03/12/2026', items:[
     '<b>Limpeza de RAM corrigida</b>: o erro "A limpeza não respondeu a tempo" acontecia porque a tarefa de limpeza ainda apontava pro app antigo (FluxTweakers). Agora o app detecta isso e recria a tarefa (pede a permissão de administrador uma vez). O botão <b>Liberar memória</b> agora faz a limpeza completa (tira da RAM o que os programas não usam, grava o que estava modificado e esvazia o cache) e mostra quanto foi liberado de verdade, sem fechar nenhum programa. A logo do CLEAN também foi centralizada pelo C no ícone e dentro do app.' ] },
   { v:'1.1.97', date:'03/12/2026', items:[
