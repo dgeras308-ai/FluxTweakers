@@ -5244,6 +5244,7 @@ fn pm_col(cols: &[&str], names: &[&str]) -> Option<usize> {
 
 /// Encerra o PresentMon e zera as contagens de quadros.
 fn pm_kill() {
+    sens_kill();
     PM_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if let Ok(mut g) = PM_CHILD.lock() {
         if let Some(mut c) = g.take() {
@@ -5480,6 +5481,178 @@ fn pm_start() -> Result<bool, String> {
     Err(last_err)
 }
 
+/// FPS lido da memória compartilhada do RTSS (RivaTuner Statistics Server, usado pelo MSI Afterburner).
+/// Devolve (fps, nome do programa) do jogo em primeiro plano, ou do que mais está desenhando.
+#[cfg(target_os = "windows")]
+fn rtss_fps(fg: u32) -> Option<(f64, String)> {
+    extern "system" {
+        fn OpenFileMappingA(access: u32, inherit: i32, name: *const u8) -> isize;
+        fn MapViewOfFile(h: isize, access: u32, hi: u32, lo: u32, bytes: usize) -> *mut u8;
+        fn UnmapViewOfFile(p: *const u8) -> i32;
+        fn CloseHandle(h: isize) -> i32;
+        fn GetTickCount() -> u32;
+    }
+    unsafe {
+        let h = OpenFileMappingA(4, 0, b"RTSSSharedMemoryV2\0".as_ptr());
+        if h == 0 {
+            return None;
+        }
+        let base = MapViewOfFile(h, 4, 0, 0, 0);
+        if base.is_null() {
+            CloseHandle(h);
+            return None;
+        }
+        let rd = |off: usize| -> u32 { std::ptr::read_unaligned(base.add(off) as *const u32) };
+        let mut best: Option<(f64, String)> = None;
+        if rd(0) == 0x5254_5353 {
+            let entry = rd(8) as usize;
+            let arr_off = rd(12) as usize;
+            let arr_n = rd(16) as usize;
+            if entry >= 284 && arr_n > 0 && arr_n <= 512 && arr_off < 1_000_000 {
+                let tick = GetTickCount();
+                for i in 0..arr_n {
+                    let e = arr_off + i * entry;
+                    let pid = rd(e);
+                    if pid == 0 {
+                        continue;
+                    }
+                    let t0 = rd(e + 268);
+                    let t1 = rd(e + 272);
+                    let frames = rd(e + 276);
+                    if t1 <= t0 || frames == 0 || tick.wrapping_sub(t1) > 2500 {
+                        continue;
+                    }
+                    let fps = 1000.0 * frames as f64 / (t1 - t0) as f64;
+                    let mut name = String::new();
+                    for k in 0..260usize {
+                        let b = *base.add(e + 4 + k);
+                        if b == 0 {
+                            break;
+                        }
+                        name.push(b as char);
+                    }
+                    let exe = name.rsplit(['\\', '/']).next().unwrap_or("").to_string();
+                    if pid == fg {
+                        best = Some((fps, exe));
+                        break;
+                    }
+                    if best.as_ref().map(|b| fps > b.0).unwrap_or(true) {
+                        best = Some((fps, exe));
+                    }
+                }
+            }
+        }
+        UnmapViewOfFile(base);
+        CloseHandle(h);
+        best
+    }
+}
+
+// ---------- leitor de sensores embutido (LibreHardwareMonitorLib, MPL-2.0) ----------
+
+static SENS_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
+static SENS_LAST: Mutex<Option<(std::time::Instant, serde_json::Value)>> = Mutex::new(None);
+
+fn sens_kill() {
+    if let Ok(mut g) = SENS_CHILD.lock() {
+        if let Some(mut c) = g.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+    if let Ok(mut l) = SENS_LAST.lock() {
+        *l = None;
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn sens_start(app: &tauri::AppHandle) -> Result<bool, String> {
+    use std::io::{BufRead, BufReader};
+    use std::process::Stdio;
+    {
+        let mut g = SENS_CHILD.lock().unwrap();
+        if let Some(c) = g.as_mut() {
+            if matches!(c.try_wait(), Ok(None)) {
+                return Ok(true);
+            }
+        }
+        *g = None;
+    }
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(dir) = app.path().resource_dir() {
+        candidates.push(dir.join("resources").join("sensors").join("ClearSensors.exe"));
+        candidates.push(dir.join("sensors").join("ClearSensors.exe"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(d) = exe.parent() {
+            candidates.push(d.join("resources").join("sensors").join("ClearSensors.exe"));
+            candidates.push(d.join("sensors").join("ClearSensors.exe"));
+        }
+    }
+    let exe = candidates
+        .into_iter()
+        .find(|p| p.exists())
+        .ok_or_else(|| "Leitor de sensores não encontrado nesta versão".to_string())?;
+    let mut cmd = Command::new(&exe);
+    if let Some(dir) = exe.parent() {
+        cmd.current_dir(dir);
+    }
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let mut child = cmd.spawn().map_err(|e| format!("Não consegui iniciar o leitor de sensores: {e}"))?;
+    if let Some(out) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut r = BufReader::new(out);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match r.read_line(&mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {}
+                }
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(line.trim()) {
+                    if let Ok(mut l) = SENS_LAST.lock() {
+                        *l = Some((std::time::Instant::now(), v));
+                    }
+                }
+            }
+        });
+    }
+    *SENS_CHILD.lock().unwrap() = Some(child);
+    Ok(true)
+}
+
+/// Liga o leitor de sensores (temperatura, clock, potência e uso reais de CPU e GPU).
+#[tauri::command]
+async fn hud_sensors_start(app: tauri::AppHandle) -> Result<bool, String> {
+    tokio::task::spawn_blocking(move || -> Result<bool, String> {
+        #[cfg(target_os = "windows")]
+        {
+            sens_start(&app)
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = &app;
+            Err("Disponível apenas no Windows".to_string())
+        }
+    })
+    .await
+    .map_err(|e| format!("Falha interna: {e}"))?
+}
+
+/// Última leitura dos sensores (null se o leitor não estiver rodando ou travou).
+#[tauri::command]
+fn hud_sensors() -> serde_json::Value {
+    if let Ok(l) = SENS_LAST.lock() {
+        if let Some((t, v)) = l.as_ref() {
+            if t.elapsed().as_millis() < 3500 {
+                return v.clone();
+            }
+        }
+    }
+    serde_json::Value::Null
+}
+
 /// Texto curto com o que o PresentMon está devolvendo (modo, cabeçalho, linhas de exemplo e contagens).
 #[tauri::command]
 fn hud_fps_debug() -> String {
@@ -5563,6 +5736,13 @@ fn pm_fps_of(dq: &std::collections::VecDeque<(std::time::Instant, f64)>, now: st
 async fn hud_fps() -> serde_json::Value {
     let now = std::time::Instant::now();
     let fg = pm_foreground_pid();
+    // Se o RTSS (MSI Afterburner) estiver aberto, usa o FPS dele: é exatamente o que ele mostra no jogo.
+    #[cfg(target_os = "windows")]
+    {
+        if let Some((f, n)) = rtss_fps(fg) {
+            return serde_json::json!({ "fps": f.round(), "app": n, "src": "RTSS" });
+        }
+    }
     let skip = [
         "dwm.exe", "explorer.exe", "msedgewebview2.exe", "fluxtweakers.exe", "clean.exe", "chrome.exe", "msedge.exe",
         "firefox.exe", "opera.exe", "brave.exe", "discord.exe", "steamwebhelper.exe", "searchhost.exe",
@@ -8331,7 +8511,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));
