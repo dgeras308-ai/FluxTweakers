@@ -296,6 +296,10 @@
   @keyframes restorePulse{0%,100%{box-shadow:0 0 0 0 #ef444455;}50%{box-shadow:0 0 0 5px #ef444500;}}
   .restore-widget-sub{font-size:11.5px;color:var(--muted);margin:0;}
   .restore-widget-actions{display:flex;gap:8px;align-items:center;position:relative;z-index:1;flex-shrink:0;}
+  .hud-pos{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .hud-pos button{font-family:inherit;font-size:12px;font-weight:600;color:var(--muted);background:var(--item-bg);border:1px solid var(--item-border);padding:8px 14px;border-radius:999px;cursor:pointer;transition:all .18s ease;}
+  .hud-pos button:hover{color:var(--text);background:var(--item-bg-hover);transform:translateY(-1px);}
+  .hud-pos button.on{color:var(--text);border-color:var(--accent);background:var(--accent-dim);}
   .restore-widget-btn{
     position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;
     background:linear-gradient(135deg, var(--accent), var(--accent2) 130%);color:#000;border:none;
@@ -5971,6 +5975,22 @@ fpsPanel.innerHTML = `
       <div class="pf-tile" data-k="ram"><div class="pf-tile-top"><span class="pf-tile-label">Memória</span></div><p class="pf-tile-val">–</p><p class="pf-tile-sub">aguardando leitura</p><svg class="pf-spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
       <div class="pf-tile" data-k="gpu"><div class="pf-tile-top"><span class="pf-tile-label">GPU</span></div><p class="pf-tile-val">–</p><p class="pf-tile-sub">aguardando leitura</p><svg class="pf-spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
       <div class="pf-tile" data-k="disk"><div class="pf-tile-top"><span class="pf-tile-label">Disco (atividade)</span></div><p class="pf-tile-val">–</p><p class="pf-tile-sub">aguardando leitura</p><svg class="pf-spark" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
+    </div>
+
+    <div class="pf-card" id="hudCard">
+      <div class="pf-card-head">
+        <div>
+          <p class="pf-card-title">Overlay no jogo</p>
+          <p class="pf-card-note">Uma pílula minimalista sobre a tela com CPU, GPU e RAM ao vivo (temperatura e potência da GPU em placas NVIDIA). Os cliques passam direto por ela. Funciona em jogos em janela ou tela cheia sem bordas.</p>
+        </div>
+        <button type="button" class="pf-btn" id="hudBtn">Ligar overlay</button>
+      </div>
+      <div class="hud-pos" id="hudPos">
+        <button type="button" data-pos="top-center">Topo centro</button>
+        <button type="button" data-pos="top-left">Topo esquerda</button>
+        <button type="button" data-pos="top-right">Topo direita</button>
+        <button type="button" data-pos="bottom-center">Embaixo centro</button>
+      </div>
     </div>
 
     <div class="pf-card">
@@ -12982,9 +13002,46 @@ document.addEventListener('mousemove', (e)=>{
   row.style.setProperty('--my', ((e.clientY - rect.top) / rect.height * 100) + '%');
 });
 
+// ---------- Overlay de desempenho (pílula): liga/desliga e posição ----------
+(function(){
+  const POS_KEY='fx_hud_pos', ON_KEY='fx_hud_on';
+  const T = ()=> window.__TAURI__ && window.__TAURI__.core;
+  const getPos = ()=>{ try{ return localStorage.getItem(POS_KEY) || 'top-center'; }catch(e){ return 'top-center'; } };
+  const setLs = (k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+  function paint(on){
+    const b=document.getElementById('hudBtn'); if(b){ b.textContent = on ? 'Desligar overlay' : 'Ligar overlay'; }
+    document.querySelectorAll('#hudPos button').forEach(x=>x.classList.toggle('on', x.dataset.pos===getPos()));
+  }
+  async function status(){ try{ return !!(await T().invoke('hud_status')); }catch(e){ return false; } }
+  async function turnOn(){ await T().invoke('hud_show',{ pos:getPos() }); setLs(ON_KEY,'1'); }
+  async function turnOff(){ await T().invoke('hud_close'); setLs(ON_KEY,'0'); }
+  document.addEventListener('click', async (e)=>{
+    const btn = e.target.closest && e.target.closest('#hudBtn');
+    const chip = e.target.closest && e.target.closest('#hudPos button');
+    if(!btn && !chip) return;
+    if(!T()){ if(typeof showToast==='function') showToast('O overlay só funciona no app instalado.', 'error'); return; }
+    try{
+      if(chip){
+        setLs(POS_KEY, chip.dataset.pos);
+        if(await status()) await T().invoke('hud_show',{ pos:getPos() });
+      } else if(await status()){ await turnOff(); } else { await turnOn(); }
+    }catch(err){ if(typeof showToast==='function') showToast(String(err), 'error'); }
+    paint(await status());
+  });
+  // religa sozinho se estava ligado quando o app foi fechado
+  (async function(){
+    if(!T()){ paint(false); return; }
+    let on = await status();
+    try{ if(!on && localStorage.getItem(ON_KEY)==='1'){ await turnOn(); on = true; } }catch(e){}
+    paint(on);
+  })();
+})();
+
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.105', date:'08/12/2026', items:[
+    '<b>Overlay no jogo em pílula</b>: um modelo minimalista e arredondado com CPU, GPU e RAM ao vivo (temperatura e potência da GPU em placas NVIDIA). Liga na aba Desempenho, dá pra escolher a posição (topo centro, esquerda, direita ou embaixo) e os cliques atravessam a pílula.' ] },
   { v:'1.1.104', date:'08/12/2026', items:[
     '<b>Menu da bandeja redondo e com atalhos</b>: ao clicar no ícone do CLEAN perto do relógio, abre um painel com cantos arredondados, CPU e RAM ao vivo, botões de <b>Limpar memória RAM</b> e <b>Limpar cache</b> (temporários do Windows e DNS), <b>Abrir CLEAN</b> e <b>Sair</b>. Clique duplo no ícone abre o app.' ] },
   { v:'1.1.103', date:'08/12/2026', items:[

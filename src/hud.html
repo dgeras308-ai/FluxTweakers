@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<title>CLEAN - HUD</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent !important;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;pointer-events:none;}
+  #row{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+  #row.left{justify-content:flex-start;} #row.right{justify-content:flex-end;}
+  .pill{
+    display:inline-flex;align-items:center;height:38px;padding:0 6px;border-radius:999px;white-space:nowrap;
+    background:rgba(11,12,15,.84);border:1px solid rgba(255,255,255,.09);
+    box-shadow:0 10px 26px -10px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.05);
+    color:#fff;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
+    animation:in .5s cubic-bezier(.2,1.1,.3,1) both;
+  }
+  @keyframes in{from{opacity:0;transform:translateY(-8px) scale(.94);}to{opacity:1;transform:none;}}
+  .seg{position:relative;display:flex;align-items:baseline;gap:7px;padding:0 14px;}
+  .seg + .seg::before{content:"";position:absolute;left:0;top:50%;height:15px;width:1px;transform:translateY(-50%);background:rgba(255,255,255,.12);}
+  .seg[hidden]{display:none;}
+  .k{font-size:10.5px;font-weight:800;letter-spacing:.08em;}
+  .cpu .k{color:#5b9cff;} .gpu .k{color:#34d399;} .ram .k{color:#c4b5fd;}
+  .v{min-width:2.6ch;text-align:right;}
+  .s{color:rgba(255,255,255,.55);font-size:11.5px;font-weight:600;}
+  .s[hidden]{display:none;}
+  .u{color:rgba(255,255,255,.45);font-size:.82em;margin-left:1px;font-weight:600;}
+  .hot{color:#ff6b75 !important;}
+</style>
+</head>
+<body>
+<div id="row">
+  <div class="pill">
+    <div class="seg cpu"><span class="k">CPU</span><span class="v" id="cpuV">–</span><span class="s" id="cpuT" hidden></span></div>
+    <div class="seg gpu" id="gpuSeg"><span class="k">GPU</span><span class="v" id="gpuV">–</span><span class="s" id="gpuT" hidden></span><span class="s" id="gpuW" hidden></span></div>
+    <div class="seg ram"><span class="k">RAM</span><span class="v" id="ramV">–</span></div>
+  </div>
+</div>
+<script>
+  (function(){
+    var T = window.__TAURI__;
+    function $(id){ return document.getElementById(id); }
+    function inv(c,a){ return T && T.core ? T.core.invoke(c,a) : Promise.reject('sem Tauri'); }
+    function pct(n){ return Math.round(n) + '<span class="u">%</span>'; }
+    function setTemp(el,v){
+      if(v == null){ el.hidden = true; return; }
+      el.hidden = false; el.textContent = Math.round(v) + '°';
+      el.classList.toggle('hot', v >= 85);
+    }
+    // alinhamento (esquerda / centro / direita) segue a posição escolhida no app
+    function align(){
+      var p = 'top-center';
+      try{ p = localStorage.getItem('fx_hud_pos') || p; }catch(e){}
+      var r = $('row'); r.className = /left/.test(p) ? 'left' : (/right/.test(p) ? 'right' : '');
+    }
+    align(); window.addEventListener('storage', align); setInterval(align, 2000);
+
+    var gpuUtilFromSmi = null;
+    function statsTick(){
+      inv('get_system_stats',{includeGpu:true}).then(function(s){
+        $('cpuV').innerHTML = pct(s.cpu_percent);
+        $('ramV').innerHTML = (s.ram_used_gb != null ? s.ram_used_gb.toFixed(1).replace('.',',') : '–') + '<span class="u">GB</span>';
+        var g = s.gpu_percent != null ? s.gpu_percent : gpuUtilFromSmi;
+        $('gpuV').innerHTML = g != null ? pct(g) : '–';
+      }).catch(function(){});
+    }
+    var liveOk = false, liveBusy = false;
+    function cpuTick(){
+      if(liveBusy) return; liveBusy = true;
+      var go = liveOk ? Promise.resolve() : inv('cpu_live_start').then(function(){ liveOk = true; });
+      go.then(function(){ return inv('cpu_live_sample'); })
+        .then(function(r){ setTemp($('cpuT'), r && r.temp_c != null ? r.temp_c : null); })
+        .catch(function(){ liveOk = false; setTemp($('cpuT'), null); })
+        .then(function(){ liveBusy = false; });
+    }
+    var smiBusy = false;
+    function gpuTick(){
+      if(smiBusy) return; smiBusy = true;
+      inv('gpu_telemetry').then(function(r){
+        if(r){
+          setTemp($('gpuT'), r.temp_c);
+          var w = $('gpuW');
+          if(r.power_w != null){ w.hidden = false; w.innerHTML = Math.round(r.power_w) + '<span class="u">W</span>'; } else { w.hidden = true; }
+          gpuUtilFromSmi = r.util;
+        } else { setTemp($('gpuT'), null); $('gpuW').hidden = true; }
+      }).catch(function(){}).then(function(){ smiBusy = false; });
+    }
+    statsTick(); cpuTick(); gpuTick();
+    setInterval(statsTick, 1000);
+    setInterval(cpuTick, 1000);
+    setInterval(gpuTick, 2000);
+  })();
+</script>
+</body>
+</html>
