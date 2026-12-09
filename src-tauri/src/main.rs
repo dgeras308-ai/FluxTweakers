@@ -5466,6 +5466,10 @@ fn hud_fps() -> serde_json::Value {
         "dwm.exe", "explorer.exe", "msedgewebview2.exe", "fluxtweakers.exe", "clean.exe", "chrome.exe", "msedge.exe",
         "firefox.exe", "opera.exe", "brave.exe", "discord.exe", "steamwebhelper.exe", "searchhost.exe",
         "shellexperiencehost.exe", "textinputhost.exe", "startmenuexperiencehost.exe", "applicationframehost.exe",
+        "taskmgr.exe", "systemsettings.exe", "mmc.exe", "notepad.exe", "calculatorapp.exe", "code.exe", "slack.exe",
+        "spotify.exe", "telegram.exe", "whatsapp.exe", "whatsapp.root.exe", "claude.exe", "obs64.exe", "widgets.exe",
+        "lockapp.exe", "sihost.exe", "runtimebroker.exe", "photos.exe", "microsoft.photos.exe", "vlc.exe",
+        "searchapp.exe", "wmplayer.exe", "mspaint.exe", "winword.exe", "excel.exe", "powerpnt.exe",
     ];
     let mut best: Option<(f64, String)> = None;
     if let Ok(g) = PM_FRAMES.lock() {
@@ -5473,7 +5477,9 @@ fn hud_fps() -> serde_json::Value {
             if let Some((name, dq)) = map.get(&fg) {
                 if !skip.contains(&name.to_lowercase().as_str()) {
                     if let Some(f) = pm_fps_of(dq, now) {
-                        best = Some((f, name.clone()));
+                        if f >= 15.0 {
+                            best = Some((f, name.clone()));
+                        }
                     }
                 }
             }
@@ -5483,7 +5489,7 @@ fn hud_fps() -> serde_json::Value {
                         continue;
                     }
                     if let Some(f) = pm_fps_of(dq, now) {
-                        if best.as_ref().map(|b| f > b.0).unwrap_or(true) {
+                        if f >= 15.0 && best.as_ref().map(|b| f > b.0).unwrap_or(true) {
                             best = Some((f, name.clone()));
                         }
                     }

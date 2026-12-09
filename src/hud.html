@@ -18,7 +18,7 @@
   .seg + .seg::before{content:"";position:absolute;left:0;top:50%;height:15px;width:1px;transform:translateY(-50%);background:rgba(255,255,255,.12);}
   .seg[hidden]{display:none;}
   .k{font-size:10.5px;font-weight:800;letter-spacing:.08em;}
-  .k{color:#7b8089;}
+  .k{color:#94a3b8;} .cpu .k{color:#3b82f6;} .fps .k,.fps .v{color:#22c55e;}
   .v{min-width:2.6ch;text-align:right;}
   .s{color:rgba(255,255,255,.55);font-size:11.5px;font-weight:600;}
   .s[hidden]{display:none;}
@@ -54,7 +54,7 @@
     }
     align(); window.addEventListener('storage', align); setInterval(align, 2000);
 
-    var gpuUtilFromSmi = null, cpuUtil = null;
+    var gpuUtilFromSmi = null, cpuUtil = null, cpuHist = [];
     function statsTick(){
       inv('get_system_stats',{includeGpu:true}).then(function(s){
         $('cpuV').innerHTML = pct(cpuUtil != null ? cpuUtil : s.cpu_percent);
@@ -69,8 +69,11 @@
       if(liveBusy) return; liveBusy = true;
       var go = liveOk ? Promise.resolve() : inv('cpu_live_start').then(function(){ liveOk = true; });
       go.then(function(){ return inv('cpu_live_sample'); })
-        .then(function(r){ cpuUtil = (r && r.util != null) ? r.util : null; })
-        .catch(function(){ liveOk = false; cpuUtil = null; })
+        .then(function(r){
+          if(r && r.util != null){ cpuHist.push(r.util); if(cpuHist.length > 3) cpuHist.shift(); cpuUtil = cpuHist.reduce(function(a,b){ return a+b; },0) / cpuHist.length; }
+          else { cpuUtil = null; cpuHist = []; }
+        })
+        .catch(function(){ liveOk = false; cpuUtil = null; cpuHist = []; })
         .then(function(){ liveBusy = false; });
     }
     // temperatura real do núcleo e potência (Intel); sem driver, some em vez de mostrar errado
