@@ -5228,6 +5228,19 @@ static PM_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
 static PM_FRAMES: Mutex<Option<std::collections::HashMap<(u32, String), (String, std::collections::VecDeque<(std::time::Instant, f64)>)>>> = Mutex::new(None);
 static PM_ERR: Mutex<String> = Mutex::new(String::new());
 static PM_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static PM_DIAG: Mutex<String> = Mutex::new(String::new());
+static PM_HEADER_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static PM_HEADER_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static PM_ROWS_OK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static PM_ROWS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Procura uma coluna pelo nome, sem diferenciar maiúsculas de minúsculas.
+fn pm_col(cols: &[&str], names: &[&str]) -> Option<usize> {
+    cols.iter().position(|c| {
+        let c = c.trim().trim_matches('"');
+        names.iter().any(|n| c.eq_ignore_ascii_case(n))
+    })
+}
 
 /// Encerra o PresentMon e zera as contagens de quadros.
 fn pm_kill() {
@@ -5264,11 +5277,11 @@ fn pm_start() -> Result<bool, String> {
     if need {
         fs::write(&exe, PRESENTMON_EXE).map_err(|e| format!("Não consegui preparar o medidor de FPS: {e}"))?;
     }
-    // 1) métricas v1: uma linha por Present() do jogo, sem os quadros gerados pelo driver (AMD AFMF, XeSS-FG),
-    //    que fariam o FPS ficar maior que o do próprio jogo. 2) v2 filtrando por FrameType. 3) padrão.
+    // 1) métricas v2 com FrameType (permite descartar os quadros gerados pelo driver: AMD AFMF, XeSS-FG);
+    // 2) métricas v1; 3) padrão. Só passa ao próximo modo se o anterior não iniciar ou tiver cabeçalho desconhecido.
     let arg_sets: [&[&str]; 3] = [
-        &["--output_stdout", "--no_console_stats", "--v1_metrics", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
         &["--output_stdout", "--no_console_stats", "--track_frame_type", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
+        &["--output_stdout", "--no_console_stats", "--v1_metrics", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
         &["--output_stdout", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
     ];
     let mut last_err = String::from("O medidor de FPS não iniciou");
@@ -5277,6 +5290,14 @@ fn pm_start() -> Result<bool, String> {
         if let Ok(mut e) = PM_ERR.lock() {
             e.clear();
         }
+        if let Ok(mut d) = PM_DIAG.lock() {
+            d.clear();
+            d.push_str(&format!("modo: {} | ", args.join(" ")));
+        }
+        PM_HEADER_SEEN.store(false, Ordering::Relaxed);
+        PM_HEADER_OK.store(false, Ordering::Relaxed);
+        PM_ROWS_OK.store(0, Ordering::Relaxed);
+        PM_ROWS_GEN.store(0, Ordering::Relaxed);
         if let Ok(mut f) = PM_FRAMES.lock() {
             *f = Some(std::collections::HashMap::new());
         }
@@ -5312,9 +5333,20 @@ fn pm_start() -> Result<bool, String> {
         }
         if let Some(out_pipe) = child.stdout.take() {
             std::thread::spawn(move || {
+                // (aplicativo, pid, ms entre quadros, swapchain, tipo do quadro, tempo absoluto e escala em ms)
+                struct Cols {
+                    a: usize,
+                    p: usize,
+                    f: Option<usize>,
+                    sc: Option<usize>,
+                    ft: Option<usize>,
+                    t: Option<(usize, f64)>,
+                }
                 let mut r = BufReader::new(out_pipe);
                 let mut line = String::new();
-                let mut idx: Option<(usize, usize, usize, Option<usize>, Option<usize>)> = None;
+                let mut cols_def: Option<Cols> = None;
+                let mut sample_rows = 0u32;
+                let mut last_t: std::collections::HashMap<(u32, String), f64> = std::collections::HashMap::new();
                 loop {
                     line.clear();
                     match r.read_line(&mut line) {
@@ -5324,56 +5356,86 @@ fn pm_start() -> Result<bool, String> {
                     if PM_GEN.load(Ordering::Relaxed) != my_gen {
                         break;
                     }
-                    let t = line.trim_end();
+                    let t = line.trim_end().trim_start_matches('\u{feff}');
                     if t.is_empty() {
                         continue;
                     }
                     let cols: Vec<&str> = t.split(',').collect();
-                    match idx {
+                    match cols_def {
                         None => {
-                            let a = cols.iter().position(|c| *c == "Application" || *c == "ProcessName");
-                            let p = cols.iter().position(|c| *c == "ProcessID");
-                            let f = cols
-                                .iter()
-                                .position(|c| *c == "MsBetweenPresents")
-                                .or_else(|| cols.iter().position(|c| *c == "FrameTime"))
-                                .or_else(|| cols.iter().position(|c| *c == "MsBetweenAppStart"));
-                            let sc = cols.iter().position(|c| *c == "SwapChainAddress");
-                            let ft = cols.iter().position(|c| *c == "FrameType");
-                            if let (Some(a), Some(p), Some(f)) = (a, p, f) {
-                                idx = Some((a, p, f, sc, ft));
+                            PM_HEADER_SEEN.store(true, Ordering::Relaxed);
+                            if let Ok(mut d) = PM_DIAG.lock() {
+                                let short: String = t.chars().take(500).collect();
+                                d.push_str(&format!("cabeçalho: {} | ", short));
+                            }
+                            let a = pm_col(&cols, &["Application", "ProcessName"]);
+                            let p = pm_col(&cols, &["ProcessID", "PID"]);
+                            let f = pm_col(&cols, &["MsBetweenPresents", "FrameTime", "MsBetweenAppStart"]);
+                            let tc = pm_col(&cols, &["CPUStartTime"]).map(|i| (i, 1.0)).or_else(|| pm_col(&cols, &["TimeInSeconds"]).map(|i| (i, 1000.0)));
+                            if let (Some(a), Some(p)) = (a, p) {
+                                if f.is_some() || tc.is_some() {
+                                    cols_def = Some(Cols {
+                                        a,
+                                        p,
+                                        f,
+                                        sc: pm_col(&cols, &["SwapChainAddress"]),
+                                        ft: pm_col(&cols, &["FrameType"]),
+                                        t: tc,
+                                    });
+                                    PM_HEADER_OK.store(true, Ordering::Relaxed);
+                                }
                             }
                         }
-                        Some((a, p, f, sc, ft)) => {
-                            if cols.len() <= a.max(p).max(f) {
+                        Some(ref c) => {
+                            if cols.len() <= c.a.max(c.p) {
                                 continue;
                             }
-                            let pid: u32 = match cols[p].parse() {
+                            if sample_rows < 3 {
+                                sample_rows += 1;
+                                if let Ok(mut d) = PM_DIAG.lock() {
+                                    let short: String = t.chars().take(300).collect();
+                                    d.push_str(&format!("linha: {} | ", short));
+                                }
+                            }
+                            let pid: u32 = match cols[c.p].trim().parse() {
                                 Ok(v) => v,
                                 Err(_) => continue,
                             };
                             // quadros gerados pelo driver (frame generation) não são do jogo: ficam de fora
-                            if let Some(i) = ft {
+                            if let Some(i) = c.ft {
                                 if let Some(kind) = cols.get(i) {
                                     let k = kind.to_lowercase();
                                     if k.contains("afmf") || k.contains("xess") || k.contains("xefg") || k.contains("repeated") || k.contains("generated") {
+                                        PM_ROWS_GEN.fetch_add(1, Ordering::Relaxed);
                                         continue;
                                     }
                                 }
                             }
-                            let ms: f64 = match cols[f].parse() {
-                                Ok(v) => v,
-                                Err(_) => continue,
+                            let chain: String = c.sc.and_then(|i| cols.get(i)).map(|x| x.to_string()).unwrap_or_default();
+                            let key = (pid, chain);
+                            let direct: Option<f64> = c.f.and_then(|i| cols.get(i)).and_then(|x| x.trim().parse::<f64>().ok());
+                            let abs_t: Option<f64> = c.t.and_then(|(i, k)| cols.get(i).and_then(|x| x.trim().parse::<f64>().ok()).map(|v| v * k));
+                            let ms = match direct {
+                                Some(v) => v,
+                                None => match abs_t {
+                                    Some(now_t) => {
+                                        let prev = last_t.insert(key.clone(), now_t);
+                                        match prev {
+                                            Some(pv) => now_t - pv,
+                                            None => continue,
+                                        }
+                                    }
+                                    None => continue,
+                                },
                             };
                             if !(ms > 0.0) {
                                 continue;
                             }
-                            // cada swapchain tem o seu ritmo: misturar as de um mesmo programa bagunça o FPS
-                            let chain: String = sc.and_then(|i| cols.get(i)).map(|c| c.to_string()).unwrap_or_default();
+                            PM_ROWS_OK.fetch_add(1, Ordering::Relaxed);
                             let now = std::time::Instant::now();
                             if let Ok(mut f) = PM_FRAMES.lock() {
                                 if let Some(map) = f.as_mut() {
-                                    let entry = map.entry((pid, chain)).or_insert_with(|| (cols[a].to_string(), std::collections::VecDeque::new()));
+                                    let entry = map.entry(key).or_insert_with(|| (cols[c.a].to_string(), std::collections::VecDeque::new()));
                                     entry.1.push_back((now, ms));
                                     while entry.1.len() > 600 {
                                         entry.1.pop_front();
@@ -5395,6 +5457,13 @@ fn pm_start() -> Result<bool, String> {
         std::thread::sleep(std::time::Duration::from_millis(1500));
         match child.try_wait() {
             Ok(None) => {
+                if PM_HEADER_SEEN.load(Ordering::Relaxed) && !PM_HEADER_OK.load(Ordering::Relaxed) {
+                    // o PresentMon respondeu, mas com colunas que não reconheço: tenta o próximo modo
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    last_err = "O medidor de FPS devolveu colunas desconhecidas".to_string();
+                    continue;
+                }
                 *PM_CHILD.lock().unwrap() = Some(child);
                 return Ok(true);
             }
@@ -5409,6 +5478,18 @@ fn pm_start() -> Result<bool, String> {
         last_err = "Para medir o FPS, abra o CLEAN como administrador".to_string();
     }
     Err(last_err)
+}
+
+/// Texto curto com o que o PresentMon está devolvendo (modo, cabeçalho, linhas de exemplo e contagens).
+#[tauri::command]
+fn hud_fps_debug() -> String {
+    let d = PM_DIAG.lock().map(|d| d.clone()).unwrap_or_default();
+    format!(
+        "{}linhas do jogo: {} | quadros gerados ignorados: {}",
+        d,
+        PM_ROWS_OK.load(std::sync::atomic::Ordering::Relaxed),
+        PM_ROWS_GEN.load(std::sync::atomic::Ordering::Relaxed)
+    )
 }
 
 /// Liga a medição de FPS (PresentMon). Erra com o motivo real se não der (ex.: sem administrador).
@@ -8250,7 +8331,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));

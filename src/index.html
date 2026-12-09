@@ -13012,7 +13012,7 @@ document.addEventListener('mousemove', (e)=>{
   function paint(on){
     const b=document.getElementById('hudBtn'); if(b){ b.textContent = on ? 'Desligar overlay' : 'Ligar overlay'; }
     const n=document.getElementById('hudNote');
-    if(n){ let e=''; try{ e = localStorage.getItem('fx_hud_fps_err') || ''; }catch(x){} let a=''; try{ a = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){} const msg = !on ? '' : (e ? ('FPS indisponível: ' + e) : (a ? ('Medindo o FPS de: ' + a) : '')); n.textContent = msg; n.style.color = e ? '#f2555f' : ''; n.hidden = !msg; }
+    if(n){ let e=''; try{ e = localStorage.getItem('fx_hud_fps_err') || ''; }catch(x){} let a=''; try{ a = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){} const msg = !on ? '' : (e ? ('FPS indisponível: ' + e) : (a ? ('Medindo o FPS de: ' + a) : (window.__hudDbg ? ('Sem FPS ainda. Diagnóstico: ' + window.__hudDbg) : ''))); n.textContent = msg; n.style.color = e ? '#f2555f' : ''; n.hidden = !msg; }
     document.querySelectorAll('#hudPos button').forEach(x=>x.classList.toggle('on', x.dataset.pos===getPos()));
   }
   async function status(){ try{ return !!(await T().invoke('hud_status')); }catch(e){ return false; } }
@@ -13031,7 +13031,13 @@ document.addEventListener('mousemove', (e)=>{
     }catch(err){ if(typeof showToast==='function') showToast(String(err), 'error'); }
     paint(await status());
   });
-  setInterval(async ()=>{ if(document.getElementById('hudNote')) paint(await status()); }, 2000);
+  setInterval(async ()=>{
+    if(!document.getElementById('hudNote')) return;
+    const on = await status();
+    let app=''; try{ app = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){}
+    if(on && !app && T()){ try{ window.__hudDbg = String(await T().invoke('hud_fps_debug')).slice(0,700); }catch(x){} } else { window.__hudDbg=''; }
+    paint(on);
+  }, 2000);
   // religa sozinho se estava ligado quando o app foi fechado
   (async function(){
     if(!T()){ paint(false); return; }
@@ -13044,6 +13050,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.112', date:'09/12/2026', items:[
+    '<b>Overlay</b>: voltei o medidor de FPS para o modo que lia o jogo, agora descartando só os quadros gerados pelo driver. Se o FPS não aparecer, o card do overlay mostra o que o medidor está recebendo, para eu conseguir ajustar com dados reais.' ] },
   { v:'1.1.111', date:'09/12/2026', items:[
     '<b>Overlay</b>: o FPS agora conta só os quadros que o jogo realmente desenha. Antes ele somava também os quadros gerados pelo driver (como o AMD Fluid Motion Frames), por isso mostrava mais FPS do que o próprio jogo.' ] },
   { v:'1.1.110', date:'09/12/2026', items:[
