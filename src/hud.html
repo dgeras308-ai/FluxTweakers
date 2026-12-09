@@ -96,11 +96,22 @@
         fpsOn = false; try{ localStorage.setItem('fx_hud_fps_err', String(e)); }catch(x){}
       });
     }
+    var fpsShown = null, fpsSmooth = null, fpsLastGood = 0;
     function fpsTick(){
       if(!fpsOn) return;
       inv('hud_fps').then(function(r){
-        $('fpsV').textContent = (r && r.fps != null) ? Math.round(r.fps) : '–';
-        try{ if(r && r.app) localStorage.setItem('fx_hud_fps_app', r.app); else localStorage.removeItem('fx_hud_fps_app'); }catch(e){}
+        var now = Date.now();
+        if(r && r.fps != null){
+          fpsLastGood = now;
+          fpsSmooth = fpsSmooth == null ? r.fps : fpsSmooth * 0.5 + r.fps * 0.5;
+          try{ if(r.app) localStorage.setItem('fx_hud_fps_app', r.app); }catch(e){}
+        } else if(now - fpsLastGood > 4000){
+          fpsSmooth = null;
+          try{ localStorage.removeItem('fx_hud_fps_app'); }catch(e){}
+        }
+        // leituras que falham por instantes não derrubam o número: ele só vira "–" depois de 4 s sem quadros
+        var v = fpsSmooth == null ? null : Math.round(fpsSmooth);
+        if(v !== fpsShown){ fpsShown = v; $('fpsV').textContent = v == null ? '–' : v; }
       }).catch(function(){});
     }
     var smiBusy = false;

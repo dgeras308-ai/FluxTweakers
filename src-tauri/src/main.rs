@@ -5225,7 +5225,7 @@ async fn gpu_telemetry() -> Result<serde_json::Value, String> {
 
 static PRESENTMON_EXE: &[u8] = include_bytes!("../resources/PresentMon.exe");
 static PM_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
-static PM_FRAMES: Mutex<Option<std::collections::HashMap<u32, (String, std::collections::VecDeque<(std::time::Instant, f64)>)>>> = Mutex::new(None);
+static PM_FRAMES: Mutex<Option<std::collections::HashMap<(u32, String), (String, std::collections::VecDeque<(std::time::Instant, f64)>)>>> = Mutex::new(None);
 static PM_ERR: Mutex<String> = Mutex::new(String::new());
 static PM_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -5311,7 +5311,7 @@ fn pm_start() -> Result<bool, String> {
             std::thread::spawn(move || {
                 let mut r = BufReader::new(out_pipe);
                 let mut line = String::new();
-                let mut idx: Option<(usize, usize, usize)> = None;
+                let mut idx: Option<(usize, usize, usize, Option<usize>)> = None;
                 loop {
                     line.clear();
                     match r.read_line(&mut line) {
@@ -5331,11 +5331,12 @@ fn pm_start() -> Result<bool, String> {
                             let a = cols.iter().position(|c| *c == "Application" || *c == "ProcessName");
                             let p = cols.iter().position(|c| *c == "ProcessID");
                             let f = cols.iter().position(|c| *c == "FrameTime" || *c == "MsBetweenPresents");
+                            let sc = cols.iter().position(|c| *c == "SwapChainAddress");
                             if let (Some(a), Some(p), Some(f)) = (a, p, f) {
-                                idx = Some((a, p, f));
+                                idx = Some((a, p, f, sc));
                             }
                         }
-                        Some((a, p, f)) => {
+                        Some((a, p, f, sc)) => {
                             if cols.len() <= a.max(p).max(f) {
                                 continue;
                             }
@@ -5350,10 +5351,12 @@ fn pm_start() -> Result<bool, String> {
                             if !(ms > 0.0) {
                                 continue;
                             }
+                            // cada swapchain tem o seu ritmo: misturar as de um mesmo programa bagunça o FPS
+                            let chain: String = sc.and_then(|i| cols.get(i)).map(|c| c.to_string()).unwrap_or_default();
                             let now = std::time::Instant::now();
                             if let Ok(mut f) = PM_FRAMES.lock() {
                                 if let Some(map) = f.as_mut() {
-                                    let entry = map.entry(pid).or_insert_with(|| (cols[a].to_string(), std::collections::VecDeque::new()));
+                                    let entry = map.entry((pid, chain)).or_insert_with(|| (cols[a].to_string(), std::collections::VecDeque::new()));
                                     entry.1.push_back((now, ms));
                                     while entry.1.len() > 600 {
                                         entry.1.pop_front();
@@ -5438,7 +5441,7 @@ fn pm_foreground_pid() -> u32 {
 /// PresentMon vem em blocos, então contar linhas por segundo daria um valor errado.
 fn pm_fps_of(dq: &std::collections::VecDeque<(std::time::Instant, f64)>, now: std::time::Instant) -> Option<f64> {
     let last = dq.back()?;
-    if now.saturating_duration_since(last.0).as_millis() > 3000 {
+    if now.saturating_duration_since(last.0).as_millis() > 4000 {
         return None;
     }
     let mut sum = 0.0f64;
@@ -5457,9 +5460,9 @@ fn pm_fps_of(dq: &std::collections::VecDeque<(std::time::Instant, f64)>, now: st
 }
 
 /// FPS atual: do programa em primeiro plano; se ele não estiver apresentando quadros, do que mais apresenta
-/// (ignora o desktop, navegadores e o próprio CLEAN).
+/// (ignora o desktop, navegadores e o próprio CLEAN). Dentro de um programa vale a swapchain mais rápida.
 #[tauri::command]
-fn hud_fps() -> serde_json::Value {
+async fn hud_fps() -> serde_json::Value {
     let now = std::time::Instant::now();
     let fg = pm_foreground_pid();
     let skip = [
@@ -5471,33 +5474,28 @@ fn hud_fps() -> serde_json::Value {
         "lockapp.exe", "sihost.exe", "runtimebroker.exe", "photos.exe", "microsoft.photos.exe", "vlc.exe",
         "searchapp.exe", "wmplayer.exe", "mspaint.exe", "winword.exe", "excel.exe", "powerpnt.exe",
     ];
-    let mut best: Option<(f64, String)> = None;
+    let mut fg_best: Option<(f64, String)> = None;
+    let mut any_best: Option<(f64, String)> = None;
     if let Ok(g) = PM_FRAMES.lock() {
         if let Some(map) = g.as_ref() {
-            if let Some((name, dq)) = map.get(&fg) {
-                if !skip.contains(&name.to_lowercase().as_str()) {
-                    if let Some(f) = pm_fps_of(dq, now) {
-                        if f >= 15.0 {
-                            best = Some((f, name.clone()));
-                        }
-                    }
+            for ((pid, _chain), (name, dq)) in map.iter() {
+                if skip.contains(&name.to_lowercase().as_str()) {
+                    continue;
                 }
-            }
-            if best.is_none() {
-                for (_pid, (name, dq)) in map.iter() {
-                    if skip.contains(&name.to_lowercase().as_str()) {
-                        continue;
-                    }
-                    if let Some(f) = pm_fps_of(dq, now) {
-                        if f >= 15.0 && best.as_ref().map(|b| f > b.0).unwrap_or(true) {
-                            best = Some((f, name.clone()));
-                        }
-                    }
+                let f = match pm_fps_of(dq, now) {
+                    Some(f) if f >= 15.0 => f,
+                    _ => continue,
+                };
+                if *pid == fg && fg_best.as_ref().map(|b| f > b.0).unwrap_or(true) {
+                    fg_best = Some((f, name.clone()));
+                }
+                if any_best.as_ref().map(|b| f > b.0).unwrap_or(true) {
+                    any_best = Some((f, name.clone()));
                 }
             }
         }
     }
-    match best {
+    match fg_best.or(any_best) {
         Some((f, n)) => serde_json::json!({ "fps": f.round(), "app": n }),
         None => serde_json::Value::Null,
     }
