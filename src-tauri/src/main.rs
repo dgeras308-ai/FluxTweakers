@@ -5264,8 +5264,11 @@ fn pm_start() -> Result<bool, String> {
     if need {
         fs::write(&exe, PRESENTMON_EXE).map_err(|e| format!("Não consegui preparar o medidor de FPS: {e}"))?;
     }
-    let arg_sets: [&[&str]; 2] = [
-        &["--output_stdout", "--no_console_stats", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
+    // 1) métricas v1: uma linha por Present() do jogo, sem os quadros gerados pelo driver (AMD AFMF, XeSS-FG),
+    //    que fariam o FPS ficar maior que o do próprio jogo. 2) v2 filtrando por FrameType. 3) padrão.
+    let arg_sets: [&[&str]; 3] = [
+        &["--output_stdout", "--no_console_stats", "--v1_metrics", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
+        &["--output_stdout", "--no_console_stats", "--track_frame_type", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
         &["--output_stdout", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
     ];
     let mut last_err = String::from("O medidor de FPS não iniciou");
@@ -5311,7 +5314,7 @@ fn pm_start() -> Result<bool, String> {
             std::thread::spawn(move || {
                 let mut r = BufReader::new(out_pipe);
                 let mut line = String::new();
-                let mut idx: Option<(usize, usize, usize, Option<usize>)> = None;
+                let mut idx: Option<(usize, usize, usize, Option<usize>, Option<usize>)> = None;
                 loop {
                     line.clear();
                     match r.read_line(&mut line) {
@@ -5330,13 +5333,18 @@ fn pm_start() -> Result<bool, String> {
                         None => {
                             let a = cols.iter().position(|c| *c == "Application" || *c == "ProcessName");
                             let p = cols.iter().position(|c| *c == "ProcessID");
-                            let f = cols.iter().position(|c| *c == "FrameTime" || *c == "MsBetweenPresents");
+                            let f = cols
+                                .iter()
+                                .position(|c| *c == "MsBetweenPresents")
+                                .or_else(|| cols.iter().position(|c| *c == "FrameTime"))
+                                .or_else(|| cols.iter().position(|c| *c == "MsBetweenAppStart"));
                             let sc = cols.iter().position(|c| *c == "SwapChainAddress");
+                            let ft = cols.iter().position(|c| *c == "FrameType");
                             if let (Some(a), Some(p), Some(f)) = (a, p, f) {
-                                idx = Some((a, p, f, sc));
+                                idx = Some((a, p, f, sc, ft));
                             }
                         }
-                        Some((a, p, f, sc)) => {
+                        Some((a, p, f, sc, ft)) => {
                             if cols.len() <= a.max(p).max(f) {
                                 continue;
                             }
@@ -5344,6 +5352,15 @@ fn pm_start() -> Result<bool, String> {
                                 Ok(v) => v,
                                 Err(_) => continue,
                             };
+                            // quadros gerados pelo driver (frame generation) não são do jogo: ficam de fora
+                            if let Some(i) = ft {
+                                if let Some(kind) = cols.get(i) {
+                                    let k = kind.to_lowercase();
+                                    if k.contains("afmf") || k.contains("xess") || k.contains("xefg") || k.contains("repeated") || k.contains("generated") {
+                                        continue;
+                                    }
+                                }
+                            }
                             let ms: f64 = match cols[f].parse() {
                                 Ok(v) => v,
                                 Err(_) => continue,

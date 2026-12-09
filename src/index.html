@@ -13044,6 +13044,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.111', date:'09/12/2026', items:[
+    '<b>Overlay</b>: o FPS agora conta só os quadros que o jogo realmente desenha. Antes ele somava também os quadros gerados pelo driver (como o AMD Fluid Motion Frames), por isso mostrava mais FPS do que o próprio jogo.' ] },
   { v:'1.1.110', date:'09/12/2026', items:[
     '<b>Overlay</b>: corrigido o FPS que travava e voltava. Agora cada fluxo de imagem do jogo é medido separado (não se misturam mais) e o número não some nem pula por falhas rápidas de leitura.' ] },
   { v:'1.1.109', date:'09/12/2026', items:[
