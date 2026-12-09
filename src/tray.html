@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-br" data-t="grafite">
+<head>
+<meta charset="utf-8">
+<title>CLEAN - Bandeja</title>
+<style>
+  :root{--accent:#4c8bf5;--ok:#34d399;--off:#f2555f;--muted:#9a9ca3;}
+  :root[data-t="preto"]{--accent:#ffffff;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent !important;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;cursor:default;}
+  .pop{
+    position:absolute;inset:10px;border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:10px;
+    background:radial-gradient(260px 160px at 0% 0%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%),linear-gradient(180deg,#15171c,#0b0c0f);
+    border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 40px -10px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.06);
+    opacity:0;transform:translateY(12px) scale(.96);transform-origin:50% 100%;
+    transition:opacity .22s ease,transform .28s cubic-bezier(.2,1.1,.3,1);
+  }
+  .pop.in{opacity:1;transform:none;}
+  .head{display:flex;align-items:center;gap:10px;padding:2px 2px 4px;}
+  .head img{width:30px;height:30px;object-fit:contain;}
+  .head b{display:block;font-size:14px;letter-spacing:.02em;}
+  .head small{display:block;font-size:11px;color:var(--muted);margin-top:1px;}
+  .meters{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .meter{padding:9px 11px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);}
+  .meter .row{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:var(--muted);}
+  .meter .row b{font-size:15px;color:#fff;font-variant-numeric:tabular-nums;}
+  .bar{height:5px;border-radius:5px;background:rgba(255,255,255,.08);margin-top:7px;overflow:hidden;}
+  .bar i{display:block;height:100%;width:0;border-radius:5px;background:var(--accent);transition:width .6s cubic-bezier(.2,.8,.2,1),background .3s;}
+  .bar i.hot{background:var(--off);}
+  .acts{display:flex;flex-direction:column;gap:6px;}
+  .act{
+    display:flex;align-items:center;gap:11px;width:100%;padding:10px 11px;border-radius:14px;cursor:pointer;text-align:left;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);color:#fff;font-family:inherit;
+    transition:background .15s,transform .15s,border-color .15s;
+  }
+  .act:hover{background:rgba(255,255,255,.085);border-color:color-mix(in srgb,var(--accent) 45%,transparent);transform:translateX(3px);}
+  .act:active{transform:scale(.98);}
+  .act[disabled]{opacity:.7;pointer-events:none;}
+  .ico{width:32px;height:32px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);}
+  .ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .act:hover .ico svg{animation:wiggle .5s ease;}
+  @keyframes wiggle{0%,100%{transform:rotate(0)}30%{transform:rotate(-14deg) scale(1.1)}60%{transform:rotate(10deg) scale(1.1)}}
+  .txt{flex:1;min-width:0;}
+  .txt b{display:block;font-size:12.5px;font-weight:600;}
+  .txt span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+  .txt span.ok{color:var(--ok);} .txt span.err{color:var(--off);}
+  .spin{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.15);border-top-color:var(--accent);animation:sp .7s linear infinite;display:none;flex-shrink:0;}
+  .act.busy .spin{display:block;}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .foot{display:flex;gap:8px;margin-top:auto;}
+  .btn{flex:1;height:38px;border-radius:12px;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,.1);transition:transform .15s,filter .15s,background .15s;}
+  .btn:active{transform:scale(.96);}
+  .btn.main{background:var(--accent);color:#000;border:none;}
+  .btn.main:hover{filter:brightness(1.1);transform:translateY(-1px);}
+  .btn.quit{flex:0 0 72px;background:transparent;color:var(--muted);}
+  .btn.quit:hover{color:#fff;background:rgba(242,85,95,.18);border-color:rgba(242,85,95,.5);}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
+</style>
+</head>
+<body>
+<div class="pop" id="pop">
+  <div class="head">
+    <img src="assets/logo-mark.png" alt="">
+    <div><b>CLEAN</b><small id="ver">Atalhos rápidos</small></div>
+  </div>
+  <div class="meters">
+    <div class="meter"><div class="row"><span>CPU</span><b id="cpuV">—</b></div><div class="bar"><i id="cpuB"></i></div></div>
+    <div class="meter"><div class="row"><span>RAM</span><b id="ramV">—</b></div><div class="bar"><i id="ramB"></i></div></div>
+  </div>
+  <div class="acts">
+    <button class="act" id="aRam"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v-2M12 7v-2M17 7v-2M7 17v2M12 17v2M17 17v2"/></svg></span><span class="txt"><b>Limpar memória RAM</b><span id="sRam">Libera o cache sem fechar apps</span></span><span class="spin"></span></button>
+    <button class="act" id="aCache"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></span><span class="txt"><b>Limpar cache</b><span id="sCache">Temporários do Windows e DNS</span></span><span class="spin"></span></button>
+  </div>
+  <div class="foot">
+    <button class="btn main" id="bOpen">Abrir CLEAN</button>
+    <button class="btn quit" id="bQuit">Sair</button>
+  </div>
+</div>
+<script>
+  (function(){
+    try{ if(localStorage.getItem('clean.theme')==='preto') document.documentElement.setAttribute('data-t','preto'); }catch(e){}
+    var T = window.__TAURI__, pop = document.getElementById('pop');
+    function inv(c,a){ return T && T.core ? T.core.invoke(c,a) : Promise.reject('sem Tauri'); }
+    function $(id){ return document.getElementById(id); }
+    function setBar(id,v,valId){
+      var p = Math.max(0,Math.min(100,Math.round(v)));
+      $(id).style.width = p+'%'; $(id).classList.toggle('hot',p>=85);
+      $(valId).textContent = p+'%';
+    }
+    function stats(){
+      inv('get_system_stats',{includeGpu:false}).then(function(s){
+        setBar('cpuB',s.cpu_percent,'cpuV'); setBar('ramB',s.ram_percent,'ramV');
+      }).catch(function(){});
+    }
+    function show(){ pop.classList.add('in'); stats(); }
+    function hide(){ pop.classList.remove('in'); }
+    window.addEventListener('focus',show);
+    window.addEventListener('blur',hide);
+    setInterval(function(){ if(document.hasFocus()) stats(); },1500);
+    if(document.hasFocus()) show();
+    try{ if(T && T.app && T.app.getVersion) T.app.getVersion().then(function(v){ $('ver').textContent='v'+v+' · atalhos rápidos'; }); }catch(e){}
+
+    function run(btnId,statusId,cmd,args,idle){
+      var b=$(btnId), s=$(statusId);
+      if(b.classList.contains('busy')) return;
+      b.classList.add('busy'); b.disabled=true; s.className=''; s.textContent='Limpando...';
+      inv(cmd,args).then(function(m){ s.className='ok'; s.textContent=m; })
+        .catch(function(e){ s.className='err'; s.textContent=String(e); })
+        .then(function(){
+          b.classList.remove('busy'); b.disabled=false; stats();
+          setTimeout(function(){ s.className=''; s.textContent=idle; },8000);
+        });
+    }
+    $('aRam').addEventListener('click',function(){ run('aRam','sRam','run_ram_clean',{mode:'standby'},'Libera o cache sem fechar apps'); });
+    $('aCache').addEventListener('click',function(){ run('aCache','sCache','tray_clean_cache',{},'Temporários do Windows e DNS'); });
+    $('bOpen').addEventListener('click',function(){ inv('tray_show_main'); });
+    $('bQuit').addEventListener('click',function(){ inv('tray_quit'); });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape') inv('tray_hide'); });
+    document.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+  })();
+</script>
+</body>
+</html>

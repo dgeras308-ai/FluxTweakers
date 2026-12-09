@@ -4961,6 +4961,154 @@ async fn display_step(step: String, saturation: f32, brightness: f32, contrast: 
     .map_err(|e| format!("Falha interna: {e}"))?
 }
 
+// ---------- popup redondo da bandeja ----------
+
+const TRAY_POPUP_LABEL: &str = "traymenu";
+const TRAY_POPUP_W: f64 = 300.0;
+const TRAY_POPUP_H: f64 = 360.0;
+static TRAY_LAST_HIDE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn tray_now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Posiciona o popup acima do cursor (ou abaixo, se a barra de tarefas estiver no topo),
+/// sempre dentro do monitor onde o clique aconteceu.
+fn place_tray_popup(win: &tauri::WebviewWindow, cursor: tauri::PhysicalPosition<f64>) {
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let w = (TRAY_POPUP_W * scale) as i32;
+    let h = (TRAY_POPUP_H * scale) as i32;
+    let cx = cursor.x as i32;
+    let cy = cursor.y as i32;
+    let mut area: Option<(i32, i32, i32, i32)> = None;
+    if let Ok(mons) = win.available_monitors() {
+        for m in mons {
+            let p = m.position();
+            let sz = m.size();
+            let (mx, my, mw, mh) = (p.x, p.y, sz.width as i32, sz.height as i32);
+            if cx >= mx && cx < mx + mw && cy >= my && cy < my + mh {
+                area = Some((mx, my, mw, mh));
+                break;
+            }
+        }
+    }
+    let (mx, my, mw, mh) = area.unwrap_or((cx - w, cy - h, w * 2, h * 2));
+    let mut x = cx - w / 2;
+    x = x.min(mx + mw - w - 8).max(mx + 8);
+    let mut y = if cy > my + mh / 2 { cy - h - 6 } else { cy + 6 };
+    y = y.min(my + mh - h - 8).max(my + 8);
+    let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
+fn toggle_tray_popup(app: &tauri::AppHandle, cursor: tauri::PhysicalPosition<f64>) {
+    let win = match app.get_webview_window(TRAY_POPUP_LABEL) {
+        Some(w) => w,
+        None => {
+            // popup não foi criado: cai no comportamento antigo (abre a janela principal)
+            tray_show_main(app.clone());
+            return;
+        }
+    };
+    if win.is_visible().unwrap_or(false) {
+        let _ = win.hide();
+        return;
+    }
+    // Clicar no ícone tira o foco do popup (que se esconde sozinho): sem essa folga ele reabriria na hora.
+    if tray_now_ms().saturating_sub(TRAY_LAST_HIDE_MS.load(std::sync::atomic::Ordering::Relaxed)) < 350 {
+        return;
+    }
+    place_tray_popup(&win, cursor);
+    let _ = win.show();
+    let _ = win.set_focus();
+}
+
+#[tauri::command]
+fn tray_show_main(app: tauri::AppHandle) {
+    if let Some(p) = app.get_webview_window(TRAY_POPUP_LABEL) {
+        let _ = p.hide();
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+#[tauri::command]
+fn tray_hide(app: tauri::AppHandle) {
+    if let Some(p) = app.get_webview_window(TRAY_POPUP_LABEL) {
+        let _ = p.hide();
+    }
+}
+
+#[tauri::command]
+fn tray_quit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+/// Apaga o conteúdo de uma pasta de temporários, ignorando o que está em uso e links simbólicos.
+fn tray_wipe_tree(dir: &Path, freed: &mut u64) {
+    let rd = match fs::read_dir(dir) {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    for entry in rd.flatten() {
+        let path = entry.path();
+        if path.file_name().map(|n| n == "FluxTweakers").unwrap_or(false) {
+            continue;
+        }
+        let ft = match entry.file_type() {
+            Ok(t) => t,
+            Err(_) => continue,
+        };
+        if ft.is_symlink() {
+            continue;
+        }
+        if ft.is_dir() {
+            tray_wipe_tree(&path, freed);
+            let _ = fs::remove_dir(&path);
+        } else {
+            let len = entry.metadata().map(|m| m.len()).unwrap_or(0);
+            if fs::remove_file(&path).is_ok() {
+                *freed += len;
+            }
+        }
+    }
+}
+
+/// Limpa os temporários do usuário e do Windows e esvazia o cache de DNS.
+#[tauri::command]
+async fn tray_clean_cache() -> Result<String, String> {
+    let freed = tokio::task::spawn_blocking(|| {
+        let mut freed: u64 = 0;
+        tray_wipe_tree(&std::env::temp_dir(), &mut freed);
+        #[cfg(target_os = "windows")]
+        {
+            if let Ok(root) = std::env::var("SystemRoot") {
+                tray_wipe_tree(&Path::new(&root).join("Temp"), &mut freed);
+            }
+            let _ = Command::new("ipconfig")
+                .arg("/flushdns")
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+        }
+        freed
+    })
+    .await
+    .map_err(|e| format!("Falha interna na limpeza: {e}"))?;
+    let mb = freed as f64 / 1_048_576.0;
+    Ok(if mb >= 1024.0 {
+        format!("Cache limpo — {} GB liberados", format!("{:.1}", mb / 1024.0).replace('.', ","))
+    } else if mb >= 1.0 {
+        format!("Cache limpo — {} MB liberados", mb.round() as u64)
+    } else {
+        "Cache limpo (quase nada pra apagar)".to_string()
+    })
+}
+
 // ---------- overlay de mira (janela transparente, sempre no topo, que o clique atravessa) ----------
 
 const OVERLAY_LABEL: &str = "crosshair";
@@ -7642,7 +7790,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));
@@ -7730,13 +7878,30 @@ fn main() {
                 }
             }
 
-            // Ícone na bandeja do sistema com menu (Mostrar / Sair) — permite
-            // reabrir o app quando ele estiver minimizado em segundo plano.
-            use tauri::menu::{Menu, MenuItem};
+            // Ícone na bandeja: ao clicar abre um popup redondo (janela própria, tray.html)
+            // com atalhos rápidos (limpar RAM, limpar cache, abrir, sair).
             use tauri::tray::TrayIconBuilder;
-            let show_item = MenuItem::with_id(app, "show", "Mostrar CLEAN", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+            if let Ok(popup) = tauri::WebviewWindowBuilder::new(app.handle(), TRAY_POPUP_LABEL, tauri::WebviewUrl::App("tray.html".into()))
+                .title("CLEAN - Bandeja")
+                .inner_size(TRAY_POPUP_W, TRAY_POPUP_H)
+                .decorations(false)
+                .transparent(true)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .shadow(false)
+                .focused(false)
+                .visible(false)
+                .build()
+            {
+                let popup_ref = popup.clone();
+                popup.on_window_event(move |ev| {
+                    if let tauri::WindowEvent::Focused(false) = ev {
+                        TRAY_LAST_HIDE_MS.store(tray_now_ms(), std::sync::atomic::Ordering::Relaxed);
+                        let _ = popup_ref.hide();
+                    }
+                });
+            }
             // Ícone do CLEAN definido por código (RGBA 128x128 embutido): garante a logo na
             // barra de tarefas com o app aberto e na bandeja, sem depender do formato do .ico.
             let app_icon = || tauri::image::Image::new(include_bytes!("../icons/window-128.rgba"), 128, 128);
@@ -7746,30 +7911,19 @@ fn main() {
             let default_icon = Some(app_icon());
             let tray_tip = format!("CLEAN v{}", app.package_info().version);
             let mut tray_builder = TrayIconBuilder::new()
-                .menu(&tray_menu)
                 .tooltip(&tray_tip)
-                .on_menu_event(|app, event| {
-                    match event.id.as_ref() {
-                        "show" => {
-                            if let Some(w) = app.get_webview_window("main") {
-                                let _ = w.show();
-                                let _ = w.set_focus();
-                            }
-                        }
-                        "quit" => { app.exit(0); }
-                        _ => {}
-                    }
-                })
                 .on_tray_icon_event(|tray, event| {
-                    if let tauri::tray::TrayIconEvent::Click {
-                        button: tauri::tray::MouseButton::Left,
-                        button_state: tauri::tray::MouseButtonState::Up, ..
-                    } = event {
-                        let app = tray.app_handle();
-                        if let Some(w) = app.get_webview_window("main") {
-                            let _ = w.show();
-                            let _ = w.set_focus();
+                    use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+                    match event {
+                        TrayIconEvent::Click { button, button_state: MouseButtonState::Up, position, .. }
+                            if matches!(button, MouseButton::Left | MouseButton::Right) =>
+                        {
+                            toggle_tray_popup(tray.app_handle(), position);
                         }
+                        TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => {
+                            tray_show_main(tray.app_handle().clone());
+                        }
+                        _ => {}
                     }
                 });
             if let Some(icon) = default_icon {
@@ -7790,6 +7944,9 @@ fn main() {
                             if let Some(w) = app_handle.get_webview_window("main") {
                                 let _ = w.hide();
                             }
+                        } else {
+                            // o popup da bandeja é uma janela escondida: sem isso o app não encerraria ao fechar
+                            app_handle.exit(0);
                         }
                     }
                 });
