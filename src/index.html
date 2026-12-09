@@ -5981,10 +5981,11 @@ fpsPanel.innerHTML = `
       <div class="pf-card-head">
         <div>
           <p class="pf-card-title">Overlay no jogo</p>
-          <p class="pf-card-note">Uma pílula minimalista sobre a tela com CPU, GPU e RAM ao vivo (temperatura e potência da GPU em placas NVIDIA). Os cliques passam direto por ela. Funciona em jogos em janela ou tela cheia sem bordas.</p>
+          <p class="pf-card-note">Pílula preta e minimalista sobre o jogo com CPU, GPU, RAM e FPS reais (temperatura e watts quando o PC permite). Os cliques passam direto por ela. Funciona em jogos em janela ou tela cheia sem bordas. O FPS precisa do CLEAN aberto como administrador.</p>
         </div>
         <button type="button" class="pf-btn" id="hudBtn">Ligar overlay</button>
       </div>
+      <p class="pf-card-note" id="hudNote" style="margin-top:10px;color:#f2555f" hidden></p>
       <div class="hud-pos" id="hudPos">
         <button type="button" data-pos="top-center">Topo centro</button>
         <button type="button" data-pos="top-left">Topo esquerda</button>
@@ -13010,6 +13011,8 @@ document.addEventListener('mousemove', (e)=>{
   const setLs = (k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
   function paint(on){
     const b=document.getElementById('hudBtn'); if(b){ b.textContent = on ? 'Desligar overlay' : 'Ligar overlay'; }
+    const n=document.getElementById('hudNote');
+    if(n){ let e=''; try{ e = localStorage.getItem('fx_hud_fps_err') || ''; }catch(x){} n.textContent = on && e ? ('FPS indisponível: ' + e) : ''; n.hidden = !(on && e); }
     document.querySelectorAll('#hudPos button').forEach(x=>x.classList.toggle('on', x.dataset.pos===getPos()));
   }
   async function status(){ try{ return !!(await T().invoke('hud_status')); }catch(e){ return false; } }
@@ -13040,6 +13043,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.106', date:'09/12/2026', items:[
+    '<b>Overlay corrigido e com FPS de verdade</b>: fundo agora é preto total, o uso da CPU bate com o Gerenciador de Tarefas, a temperatura da CPU vem do sensor real do núcleo (se o PC não permitir, some em vez de mostrar valor errado) e foi adicionado o <b>FPS real</b> do jogo, medido com o PresentMon embutido (precisa do CLEAN como administrador).' ] },
   { v:'1.1.105', date:'08/12/2026', items:[
     '<b>Overlay no jogo em pílula</b>: um modelo minimalista e arredondado com CPU, GPU e RAM ao vivo (temperatura e potência da GPU em placas NVIDIA). Liga na aba Desempenho, dá pra escolher a posição (topo centro, esquerda, direita ou embaixo) e os cliques atravessam a pílula.' ] },
   { v:'1.1.104', date:'08/12/2026', items:[

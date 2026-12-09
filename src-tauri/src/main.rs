@@ -5046,6 +5046,7 @@ fn tray_hide(app: tauri::AppHandle) {
 
 #[tauri::command]
 fn tray_quit(app: tauri::AppHandle) {
+    pm_kill();
     app.exit(0);
 }
 
@@ -5163,6 +5164,7 @@ async fn hud_show(app: tauri::AppHandle, pos: String) -> Result<bool, String> {
 
 #[tauri::command]
 async fn hud_close(app: tauri::AppHandle) -> Result<bool, String> {
+    pm_kill();
     if let Some(win) = app.get_webview_window(HUD_LABEL) {
         win.close().map_err(|e| e.to_string())?;
         return Ok(true);
@@ -5214,6 +5216,267 @@ async fn gpu_telemetry() -> Result<serde_json::Value, String> {
             }
         }
         serde_json::Value::Null
+    })
+    .await
+    .map_err(|e| format!("Falha interna: {e}"))
+}
+
+// ---------- FPS real (PresentMon embutido) e sensores reais da CPU para o overlay ----------
+
+static PRESENTMON_EXE: &[u8] = include_bytes!("../resources/PresentMon.exe");
+static PM_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
+static PM_FRAMES: Mutex<Option<std::collections::HashMap<u32, (String, std::collections::VecDeque<std::time::Instant>)>>> = Mutex::new(None);
+static PM_ERR: Mutex<String> = Mutex::new(String::new());
+static PM_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Encerra o PresentMon e zera as contagens de quadros.
+fn pm_kill() {
+    PM_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if let Ok(mut g) = PM_CHILD.lock() {
+        if let Some(mut c) = g.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+    if let Ok(mut f) = PM_FRAMES.lock() {
+        *f = None;
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn pm_start() -> Result<bool, String> {
+    use std::io::{BufRead, BufReader};
+    use std::process::Stdio;
+    use std::sync::atomic::Ordering;
+    {
+        let mut g = PM_CHILD.lock().unwrap();
+        if let Some(c) = g.as_mut() {
+            if matches!(c.try_wait(), Ok(None)) {
+                return Ok(true);
+            }
+        }
+        *g = None;
+    }
+    let dir = std::env::temp_dir().join("FluxTweakers");
+    let _ = fs::create_dir_all(&dir);
+    let exe = dir.join("PresentMon.exe");
+    let need = fs::metadata(&exe).map(|m| m.len() != PRESENTMON_EXE.len() as u64).unwrap_or(true);
+    if need {
+        fs::write(&exe, PRESENTMON_EXE).map_err(|e| format!("Não consegui preparar o medidor de FPS: {e}"))?;
+    }
+    let arg_sets: [&[&str]; 2] = [
+        &["--output_stdout", "--no_console_stats", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
+        &["--output_stdout", "--stop_existing_session", "--session_name", "CLEAN_HUD"],
+    ];
+    let mut last_err = String::from("O medidor de FPS não iniciou");
+    for args in arg_sets.iter() {
+        let my_gen = PM_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+        if let Ok(mut e) = PM_ERR.lock() {
+            e.clear();
+        }
+        if let Ok(mut f) = PM_FRAMES.lock() {
+            *f = Some(std::collections::HashMap::new());
+        }
+        let mut cmd = Command::new(&exe);
+        cmd.args(args.iter());
+        cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                last_err = format!("Não consegui iniciar o medidor de FPS: {e}");
+                continue;
+            }
+        };
+        if let Some(err_pipe) = child.stderr.take() {
+            std::thread::spawn(move || {
+                let mut r = BufReader::new(err_pipe);
+                let mut line = String::new();
+                loop {
+                    line.clear();
+                    match r.read_line(&mut line) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {}
+                    }
+                    if let Ok(mut e) = PM_ERR.lock() {
+                        if e.len() < 600 {
+                            e.push_str(line.trim_end());
+                            e.push(' ');
+                        }
+                    }
+                }
+            });
+        }
+        if let Some(out_pipe) = child.stdout.take() {
+            std::thread::spawn(move || {
+                let mut r = BufReader::new(out_pipe);
+                let mut line = String::new();
+                let mut idx: Option<(usize, usize)> = None;
+                loop {
+                    line.clear();
+                    match r.read_line(&mut line) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {}
+                    }
+                    if PM_GEN.load(Ordering::Relaxed) != my_gen {
+                        break;
+                    }
+                    let t = line.trim_end();
+                    if t.is_empty() {
+                        continue;
+                    }
+                    let cols: Vec<&str> = t.split(',').collect();
+                    match idx {
+                        None => {
+                            let a = cols.iter().position(|c| *c == "Application" || *c == "ProcessName");
+                            let p = cols.iter().position(|c| *c == "ProcessID");
+                            if let (Some(a), Some(p)) = (a, p) {
+                                idx = Some((a, p));
+                            }
+                        }
+                        Some((a, p)) => {
+                            if cols.len() <= a.max(p) {
+                                continue;
+                            }
+                            let pid: u32 = match cols[p].parse() {
+                                Ok(v) => v,
+                                Err(_) => continue,
+                            };
+                            let now = std::time::Instant::now();
+                            if let Ok(mut f) = PM_FRAMES.lock() {
+                                if let Some(map) = f.as_mut() {
+                                    let entry = map.entry(pid).or_insert_with(|| (cols[a].to_string(), std::collections::VecDeque::new()));
+                                    entry.1.push_back(now);
+                                    while let Some(front) = entry.1.front() {
+                                        if now.saturating_duration_since(*front).as_millis() > 2000 {
+                                            entry.1.pop_front();
+                                        } else {
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        match child.try_wait() {
+            Ok(None) => {
+                *PM_CHILD.lock().unwrap() = Some(child);
+                return Ok(true);
+            }
+            _ => {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                let msg = PM_ERR.lock().map(|e| e.trim().to_string()).unwrap_or_default();
+                last_err = if msg.is_empty() { "O medidor de FPS fechou logo ao abrir".to_string() } else { msg };
+            }
+        }
+    }
+    if last_err.to_lowercase().contains("administrat") || last_err.to_lowercase().contains("performance log") {
+        last_err = "Para medir o FPS, abra o CLEAN como administrador".to_string();
+    }
+    Err(last_err)
+}
+
+/// Liga a medição de FPS (PresentMon). Erra com o motivo real se não der (ex.: sem administrador).
+#[tauri::command]
+async fn hud_fps_start() -> Result<bool, String> {
+    tokio::task::spawn_blocking(|| -> Result<bool, String> {
+        #[cfg(target_os = "windows")]
+        {
+            pm_start()
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            Err("Disponível apenas no Windows".to_string())
+        }
+    })
+    .await
+    .map_err(|e| format!("Falha interna: {e}"))?
+}
+
+/// FPS atual do app que mais está apresentando quadros (ignora o desktop, navegadores e o próprio CLEAN).
+#[tauri::command]
+fn hud_fps() -> serde_json::Value {
+    let now = std::time::Instant::now();
+    let skip = [
+        "dwm.exe", "explorer.exe", "msedgewebview2.exe", "fluxtweakers.exe", "clean.exe", "chrome.exe", "msedge.exe",
+        "firefox.exe", "opera.exe", "brave.exe", "discord.exe", "steamwebhelper.exe", "searchhost.exe",
+        "shellexperiencehost.exe", "textinputhost.exe", "startmenuexperiencehost.exe", "applicationframehost.exe",
+    ];
+    let mut best: Option<(f64, String)> = None;
+    if let Ok(g) = PM_FRAMES.lock() {
+        if let Some(map) = g.as_ref() {
+            for (_pid, (name, dq)) in map.iter() {
+                let lname = name.to_lowercase();
+                if skip.contains(&lname.as_str()) {
+                    continue;
+                }
+                let n = dq.iter().filter(|t| now.saturating_duration_since(**t).as_millis() <= 1000).count();
+                if n < 8 {
+                    continue;
+                }
+                let fps = n as f64;
+                if best.as_ref().map(|b| fps > b.0).unwrap_or(true) {
+                    best = Some((fps, name.clone()));
+                }
+            }
+        }
+    }
+    match best {
+        Some((f, n)) => serde_json::json!({ "fps": f.round(), "app": n }),
+        None => serde_json::Value::Null,
+    }
+}
+
+#[cfg(target_os = "windows")]
+static CPU_PKG_ENERGY: Mutex<Option<(u64, std::time::Instant)>> = Mutex::new(None);
+
+/// Temperatura real do núcleo (sensor digital da CPU) e, em Intel, potência do pacote em watts.
+/// Se o driver de leitura não estiver disponível devolve null: melhor sem número do que um número errado.
+#[tauri::command]
+async fn hud_cpu_sample() -> Result<serde_json::Value, String> {
+    tokio::task::spawn_blocking(|| -> serde_json::Value {
+        #[cfg(target_os = "windows")]
+        {
+            let (vendor, _, _) = cpu_vendor_fms();
+            if vendor.contains("AuthenticAMD") {
+                return match with_pio_amd(|p| amd_snapshot(p)) {
+                    Ok(v) => serde_json::json!({ "temp_c": v.get("temp_c").cloned().unwrap_or(serde_json::Value::Null), "power_w": serde_json::Value::Null }),
+                    Err(_) => serde_json::Value::Null,
+                };
+            }
+            return match with_pio(|p| {
+                let snap = oc_snapshot(p, false)?;
+                let mut power = serde_json::Value::Null;
+                if let (Ok(unit_reg), Ok(energy_reg)) = (p.rd(0x606), p.rd(0x611)) {
+                    let esu = ((unit_reg >> 8) & 0x1F) as u32;
+                    let energy = energy_reg & 0xFFFF_FFFF;
+                    let now = std::time::Instant::now();
+                    if let Ok(mut last) = CPU_PKG_ENERGY.lock() {
+                        if let Some((prev_e, prev_t)) = *last {
+                            let dt = now.saturating_duration_since(prev_t).as_secs_f64();
+                            if dt > 0.2 {
+                                let delta = if energy >= prev_e { energy - prev_e } else { energy + 0x1_0000_0000 - prev_e };
+                                let joules = delta as f64 / (1u64 << esu) as f64;
+                                power = serde_json::json!(perf_round(joules / dt, 0));
+                            }
+                        }
+                        *last = Some((energy, now));
+                    }
+                }
+                Ok(serde_json::json!({ "temp_c": snap.get("temp_c").cloned().unwrap_or(serde_json::Value::Null), "power_w": power }))
+            }) {
+                Ok(v) => v,
+                Err(_) => serde_json::Value::Null,
+            };
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            serde_json::Value::Null
+        }
     })
     .await
     .map_err(|e| format!("Falha interna: {e}"))
@@ -7900,7 +8163,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));
@@ -8056,6 +8319,7 @@ fn main() {
                             }
                         } else {
                             // o popup da bandeja é uma janela escondida: sem isso o app não encerraria ao fechar
+                            pm_kill();
                             app_handle.exit(0);
                         }
                     }
