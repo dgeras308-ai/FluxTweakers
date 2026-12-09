@@ -100,6 +100,7 @@
       if(!fpsOn) return;
       inv('hud_fps').then(function(r){
         $('fpsV').textContent = (r && r.fps != null) ? Math.round(r.fps) : '–';
+        try{ if(r && r.app) localStorage.setItem('fx_hud_fps_app', r.app); else localStorage.removeItem('fx_hud_fps_app'); }catch(e){}
       }).catch(function(){});
     }
     var smiBusy = false;

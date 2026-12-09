@@ -5985,7 +5985,7 @@ fpsPanel.innerHTML = `
         </div>
         <button type="button" class="pf-btn" id="hudBtn">Ligar overlay</button>
       </div>
-      <p class="pf-card-note" id="hudNote" style="margin-top:10px;color:#f2555f" hidden></p>
+      <p class="pf-card-note" id="hudNote" style="margin-top:10px" hidden></p>
       <div class="hud-pos" id="hudPos">
         <button type="button" data-pos="top-center">Topo centro</button>
         <button type="button" data-pos="top-left">Topo esquerda</button>
@@ -13012,7 +13012,7 @@ document.addEventListener('mousemove', (e)=>{
   function paint(on){
     const b=document.getElementById('hudBtn'); if(b){ b.textContent = on ? 'Desligar overlay' : 'Ligar overlay'; }
     const n=document.getElementById('hudNote');
-    if(n){ let e=''; try{ e = localStorage.getItem('fx_hud_fps_err') || ''; }catch(x){} n.textContent = on && e ? ('FPS indisponível: ' + e) : ''; n.hidden = !(on && e); }
+    if(n){ let e=''; try{ e = localStorage.getItem('fx_hud_fps_err') || ''; }catch(x){} let a=''; try{ a = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){} const msg = !on ? '' : (e ? ('FPS indisponível: ' + e) : (a ? ('Medindo o FPS de: ' + a) : '')); n.textContent = msg; n.style.color = e ? '#f2555f' : ''; n.hidden = !msg; }
     document.querySelectorAll('#hudPos button').forEach(x=>x.classList.toggle('on', x.dataset.pos===getPos()));
   }
   async function status(){ try{ return !!(await T().invoke('hud_status')); }catch(e){ return false; } }
@@ -13031,6 +13031,7 @@ document.addEventListener('mousemove', (e)=>{
     }catch(err){ if(typeof showToast==='function') showToast(String(err), 'error'); }
     paint(await status());
   });
+  setInterval(async ()=>{ if(document.getElementById('hudNote')) paint(await status()); }, 2000);
   // religa sozinho se estava ligado quando o app foi fechado
   (async function(){
     if(!T()){ paint(false); return; }
@@ -13043,6 +13044,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.109', date:'09/12/2026', items:[
+    '<b>Overlay</b>: o card do overlay na aba Desempenho agora mostra de qual programa o FPS está sendo medido, pra ficar fácil conferir se é o jogo certo.' ] },
   { v:'1.1.108', date:'09/12/2026', items:[
     '<b>Overlay</b>: o FPS não aparece mais em programas comuns do Windows (como o Gerenciador de Tarefas), só em jogos. Cores no estilo da referência: CPU em azul, GPU e RAM em cinza-azulado e FPS em verde. O uso da CPU ficou mais estável.' ] },
   { v:'1.1.107', date:'09/12/2026', items:[
