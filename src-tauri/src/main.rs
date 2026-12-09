@@ -5114,7 +5114,7 @@ async fn tray_clean_cache() -> Result<String, String> {
 
 const HUD_LABEL: &str = "hud";
 const HUD_W: f64 = 620.0;
-const HUD_H: f64 = 64.0;
+const HUD_H: f64 = 44.0;
 
 /// Cria (se preciso), posiciona e mostra a pílula. `pos`: top-center, top-left, top-right ou bottom-center.
 #[tauri::command]
@@ -5225,7 +5225,7 @@ async fn gpu_telemetry() -> Result<serde_json::Value, String> {
 
 static PRESENTMON_EXE: &[u8] = include_bytes!("../resources/PresentMon.exe");
 static PM_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
-static PM_FRAMES: Mutex<Option<std::collections::HashMap<u32, (String, std::collections::VecDeque<std::time::Instant>)>>> = Mutex::new(None);
+static PM_FRAMES: Mutex<Option<std::collections::HashMap<u32, (String, std::collections::VecDeque<(std::time::Instant, f64)>)>>> = Mutex::new(None);
 static PM_ERR: Mutex<String> = Mutex::new(String::new());
 static PM_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -5311,7 +5311,7 @@ fn pm_start() -> Result<bool, String> {
             std::thread::spawn(move || {
                 let mut r = BufReader::new(out_pipe);
                 let mut line = String::new();
-                let mut idx: Option<(usize, usize)> = None;
+                let mut idx: Option<(usize, usize, usize)> = None;
                 loop {
                     line.clear();
                     match r.read_line(&mut line) {
@@ -5330,25 +5330,36 @@ fn pm_start() -> Result<bool, String> {
                         None => {
                             let a = cols.iter().position(|c| *c == "Application" || *c == "ProcessName");
                             let p = cols.iter().position(|c| *c == "ProcessID");
-                            if let (Some(a), Some(p)) = (a, p) {
-                                idx = Some((a, p));
+                            let f = cols.iter().position(|c| *c == "FrameTime" || *c == "MsBetweenPresents");
+                            if let (Some(a), Some(p), Some(f)) = (a, p, f) {
+                                idx = Some((a, p, f));
                             }
                         }
-                        Some((a, p)) => {
-                            if cols.len() <= a.max(p) {
+                        Some((a, p, f)) => {
+                            if cols.len() <= a.max(p).max(f) {
                                 continue;
                             }
                             let pid: u32 = match cols[p].parse() {
                                 Ok(v) => v,
                                 Err(_) => continue,
                             };
+                            let ms: f64 = match cols[f].parse() {
+                                Ok(v) => v,
+                                Err(_) => continue,
+                            };
+                            if !(ms > 0.0) {
+                                continue;
+                            }
                             let now = std::time::Instant::now();
                             if let Ok(mut f) = PM_FRAMES.lock() {
                                 if let Some(map) = f.as_mut() {
                                     let entry = map.entry(pid).or_insert_with(|| (cols[a].to_string(), std::collections::VecDeque::new()));
-                                    entry.1.push_back(now);
+                                    entry.1.push_back((now, ms));
+                                    while entry.1.len() > 600 {
+                                        entry.1.pop_front();
+                                    }
                                     while let Some(front) = entry.1.front() {
-                                        if now.saturating_duration_since(*front).as_millis() > 2000 {
+                                        if now.saturating_duration_since(front.0).as_millis() > 4000 {
                                             entry.1.pop_front();
                                         } else {
                                             break;
@@ -5397,10 +5408,60 @@ async fn hud_fps_start() -> Result<bool, String> {
     .map_err(|e| format!("Falha interna: {e}"))?
 }
 
-/// FPS atual do app que mais está apresentando quadros (ignora o desktop, navegadores e o próprio CLEAN).
+#[cfg(target_os = "windows")]
+#[link(name = "user32")]
+extern "system" {
+    fn GetForegroundWindow() -> isize;
+    fn GetWindowThreadProcessId(hwnd: isize, pid: *mut u32) -> u32;
+}
+
+/// PID do programa que está em primeiro plano (o jogo, já que o overlay não rouba o foco).
+fn pm_foreground_pid() -> u32 {
+    #[cfg(target_os = "windows")]
+    {
+        let mut pid: u32 = 0;
+        unsafe {
+            let h = GetForegroundWindow();
+            if h != 0 {
+                GetWindowThreadProcessId(h, &mut pid);
+            }
+        }
+        pid
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        0
+    }
+}
+
+/// FPS pelo tempo real de cada quadro (FrameTime), não pela chegada das linhas: a saída do
+/// PresentMon vem em blocos, então contar linhas por segundo daria um valor errado.
+fn pm_fps_of(dq: &std::collections::VecDeque<(std::time::Instant, f64)>, now: std::time::Instant) -> Option<f64> {
+    let last = dq.back()?;
+    if now.saturating_duration_since(last.0).as_millis() > 3000 {
+        return None;
+    }
+    let mut sum = 0.0f64;
+    let mut n = 0u32;
+    for (_, ms) in dq.iter().rev() {
+        sum += *ms;
+        n += 1;
+        if sum >= 1000.0 || n >= 240 {
+            break;
+        }
+    }
+    if n < 5 || sum <= 0.0 {
+        return None;
+    }
+    Some(n as f64 / sum * 1000.0)
+}
+
+/// FPS atual: do programa em primeiro plano; se ele não estiver apresentando quadros, do que mais apresenta
+/// (ignora o desktop, navegadores e o próprio CLEAN).
 #[tauri::command]
 fn hud_fps() -> serde_json::Value {
     let now = std::time::Instant::now();
+    let fg = pm_foreground_pid();
     let skip = [
         "dwm.exe", "explorer.exe", "msedgewebview2.exe", "fluxtweakers.exe", "clean.exe", "chrome.exe", "msedge.exe",
         "firefox.exe", "opera.exe", "brave.exe", "discord.exe", "steamwebhelper.exe", "searchhost.exe",
@@ -5409,18 +5470,23 @@ fn hud_fps() -> serde_json::Value {
     let mut best: Option<(f64, String)> = None;
     if let Ok(g) = PM_FRAMES.lock() {
         if let Some(map) = g.as_ref() {
-            for (_pid, (name, dq)) in map.iter() {
-                let lname = name.to_lowercase();
-                if skip.contains(&lname.as_str()) {
-                    continue;
+            if let Some((name, dq)) = map.get(&fg) {
+                if !skip.contains(&name.to_lowercase().as_str()) {
+                    if let Some(f) = pm_fps_of(dq, now) {
+                        best = Some((f, name.clone()));
+                    }
                 }
-                let n = dq.iter().filter(|t| now.saturating_duration_since(**t).as_millis() <= 1000).count();
-                if n < 8 {
-                    continue;
-                }
-                let fps = n as f64;
-                if best.as_ref().map(|b| fps > b.0).unwrap_or(true) {
-                    best = Some((fps, name.clone()));
+            }
+            if best.is_none() {
+                for (_pid, (name, dq)) in map.iter() {
+                    if skip.contains(&name.to_lowercase().as_str()) {
+                        continue;
+                    }
+                    if let Some(f) = pm_fps_of(dq, now) {
+                        if best.as_ref().map(|b| f > b.0).unwrap_or(true) {
+                            best = Some((f, name.clone()));
+                        }
+                    }
                 }
             }
         }

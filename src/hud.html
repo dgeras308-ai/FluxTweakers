@@ -8,18 +8,17 @@
   #row{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 4px;}
   #row.left{justify-content:flex-start;} #row.right{justify-content:flex-end;}
   .pill{
-    display:inline-flex;align-items:center;height:38px;padding:0 6px;border-radius:999px;white-space:nowrap;
-    background:#000;border:1px solid rgba(255,255,255,.12);
-    box-shadow:0 10px 26px -10px rgba(0,0,0,.9);
+    display:inline-flex;align-items:center;height:36px;padding:0 6px;border-radius:999px;white-space:nowrap;
+    background:#000;border:1px solid rgba(255,255,255,.14);
     color:#fff;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
     animation:in .5s cubic-bezier(.2,1.1,.3,1) both;
   }
-  @keyframes in{from{opacity:0;transform:translateY(-8px) scale(.94);}to{opacity:1;transform:none;}}
+  @keyframes in{from{opacity:0;}to{opacity:1;}}
   .seg{position:relative;display:flex;align-items:baseline;gap:7px;padding:0 14px;}
   .seg + .seg::before{content:"";position:absolute;left:0;top:50%;height:15px;width:1px;transform:translateY(-50%);background:rgba(255,255,255,.12);}
   .seg[hidden]{display:none;}
   .k{font-size:10.5px;font-weight:800;letter-spacing:.08em;}
-  .cpu .k{color:#5b9cff;} .gpu .k{color:#7dd3fc;} .ram .k{color:#c4b5fd;} .fps .k{color:#34d399;} .fps .v{color:#34d399;}
+  .k{color:#7b8089;}
   .v{min-width:2.6ch;text-align:right;}
   .s{color:rgba(255,255,255,.55);font-size:11.5px;font-weight:600;}
   .s[hidden]{display:none;}
