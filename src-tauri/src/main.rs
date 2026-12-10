@@ -2519,23 +2519,122 @@ fn set_close_behavior(app: tauri::AppHandle, state: State<CloseBehaviorState>, e
     Ok(())
 }
 
-/// Diz se o FluxTweakers está configurado pra abrir sozinho quando o Windows inicia.
+/// Nome da tarefa agendada que abre o CLEAN com o Windows. O app agora sempre roda como
+/// administrador, e o Windows não abre programas elevados pela chave "Run" do registro:
+/// por isso o início automático é uma tarefa de logon com privilégios máximos (sem pedir permissão).
+#[cfg(target_os = "windows")]
+const AUTOSTART_TASK: &str = "CLEAN";
+
+#[cfg(target_os = "windows")]
+fn autostart_task_exists() -> bool {
+    Command::new("schtasks")
+        .args(["/Query", "/TN", AUTOSTART_TASK])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "windows")]
+fn autostart_task_create() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| format!("Não achei o caminho do CLEAN: {e}"))?;
+    let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let exe_s = esc(&exe.to_string_lossy());
+    let dir_s = esc(&exe.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default());
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <Delay>PT10S</Delay>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{exe_s}</Command>
+      <WorkingDirectory>{dir_s}</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>"#
+    );
+    // o schtasks lê o XML em UTF-16 com marca de ordem (BOM)
+    let mut bytes: Vec<u8> = vec![0xFF, 0xFE];
+    for u in xml.encode_utf16() {
+        bytes.extend_from_slice(&u.to_le_bytes());
+    }
+    let path = std::env::temp_dir().join("clean-autostart-task.xml");
+    fs::write(&path, &bytes).map_err(|e| format!("Não consegui preparar a tarefa de início automático: {e}"))?;
+    let out = Command::new("schtasks")
+        .args(["/Create", "/TN", AUTOSTART_TASK, "/XML"])
+        .arg(&path)
+        .arg("/F")
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    let _ = fs::remove_file(&path);
+    let out = out.map_err(|e| format!("Não consegui chamar o agendador do Windows: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        let msg = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        Err(format!("O Windows recusou criar a tarefa de início automático{}", if msg.is_empty() { String::new() } else { format!(": {msg}") }))
+    }
+}
+
+/// Diz se o CLEAN está configurado pra abrir sozinho quando o Windows inicia.
 #[tauri::command]
 fn get_autostart_enabled(app: tauri::AppHandle) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        if autostart_task_exists() {
+            return Ok(true);
+        }
+    }
     use tauri_plugin_autostart::ManagerExt;
     app.autolaunch().is_enabled().map_err(|e| format!("Não consegui checar: {e}"))
 }
 
-/// Liga/desliga o app abrir sozinho com o Windows (usa a tarefa de inicialização
-/// oficial do Windows, o mesmo mecanismo que outros programas usam).
+/// Liga/desliga o app abrir sozinho com o Windows.
 #[tauri::command]
 fn set_autostart_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
     use tauri_plugin_autostart::ManagerExt;
-    let mgr = app.autolaunch();
-    if enabled {
-        mgr.enable().map_err(|e| format!("Não consegui ativar: {e}"))
-    } else {
-        mgr.disable().map_err(|e| format!("Não consegui desativar: {e}"))
+    #[cfg(target_os = "windows")]
+    {
+        if enabled {
+            autostart_task_create()?;
+            // tira a entrada antiga (chave Run) pra não abrir duas vezes
+            let _ = app.autolaunch().disable();
+            return Ok(());
+        }
+        let _ = Command::new("schtasks")
+            .args(["/Delete", "/TN", AUTOSTART_TASK, "/F"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        let _ = app.autolaunch().disable();
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mgr = app.autolaunch();
+        if enabled {
+            mgr.enable().map_err(|e| format!("Não consegui ativar: {e}"))
+        } else {
+            mgr.disable().map_err(|e| format!("Não consegui desativar: {e}"))
+        }
     }
 }
 
@@ -8659,6 +8758,12 @@ fn main() {
                         .creation_flags(CREATE_NO_WINDOW)
                         .output();
                     let _ = app.autolaunch().enable();
+                }
+                // início automático antigo (chave Run) não abre programa elevado: migra para a tarefa de logon
+                if app.autolaunch().is_enabled().unwrap_or(false) && is_process_elevated() {
+                    if autostart_task_create().is_ok() {
+                        let _ = app.autolaunch().disable();
+                    }
                 }
             }
 

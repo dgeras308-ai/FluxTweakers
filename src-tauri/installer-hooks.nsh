@@ -21,6 +21,9 @@
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ; remove a tarefa de início automático (o app abre como administrador por ela)
+  nsExec::Exec 'schtasks /Delete /TN "CLEAN" /F'
+  Pop $R9
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
