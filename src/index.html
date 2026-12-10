@@ -13127,6 +13127,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.117', date:'10/12/2026', items:[
+    '<b>Instalador resolve sozinho arquivo em uso</b>: se o leitor de sensores de uma versão anterior ainda estiver aberto, o instalador agora o tira do caminho antes de copiar os arquivos novos, então a atualização não trava mais com o erro "Error opening file for writing".' ] },
   { v:'1.1.116', date:'10/12/2026', items:[
     '<b>Atualização sem erro de arquivo em uso</b>: o leitor de sensores do overlay agora roda de uma cópia fora da pasta de instalação e se encerra sozinho quando o CLEAN fecha. Isso corrige o erro "Error opening file for writing" (ClearSensors.exe) que aparecia ao instalar uma versão nova.' ] },
   { v:'1.1.115', date:'10/12/2026', items:[
