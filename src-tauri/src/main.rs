@@ -5727,6 +5727,51 @@ fn sens_kill() {
     }
 }
 
+/// Copia o leitor de sensores para %LOCALAPPDATA%\CLEAN\sensors-run\<versão> e devolve o caminho do .exe de lá.
+/// O instalador não consegue trocar arquivos que estão em uso, então o programa que roda nunca é o da pasta de instalação.
+#[cfg(target_os = "windows")]
+fn sens_prepare_dir(src_exe: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let src_dir = src_exe.parent().ok_or_else(|| "pasta de origem inválida".to_string())?;
+    let base = std::env::var("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
+    let root = base.join("CLEAN").join("sensors-run");
+    let ver = env!("CARGO_PKG_VERSION");
+    let dest = root.join(ver);
+    fs::create_dir_all(&dest).map_err(|e| format!("pasta de execução: {e}"))?;
+    for entry in fs::read_dir(src_dir).map_err(|e| format!("leitura da pasta: {e}"))?.flatten() {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let name = match p.file_name() {
+            Some(n) => n.to_owned(),
+            None => continue,
+        };
+        let target = dest.join(&name);
+        let need = match (fs::metadata(&p), fs::metadata(&target)) {
+            (Ok(a), Ok(b)) => a.len() != b.len(),
+            _ => true,
+        };
+        if need {
+            let _ = fs::copy(&p, &target);
+        }
+    }
+    // apaga cópias de versões antigas (as que ainda estiverem em uso simplesmente ficam)
+    if let Ok(rd) = fs::read_dir(&root) {
+        for e in rd.flatten() {
+            if e.file_name().to_string_lossy() != ver {
+                let _ = fs::remove_dir_all(e.path());
+            }
+        }
+    }
+    let exe_name = src_exe.file_name().ok_or_else(|| "nome do leitor inválido".to_string())?;
+    let exe = dest.join(exe_name);
+    if exe.exists() {
+        Ok(exe)
+    } else {
+        Err("cópia do leitor não ficou pronta".to_string())
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn sens_start(app: &tauri::AppHandle) -> Result<bool, String> {
     use std::io::{BufRead, BufReader};
@@ -5755,11 +5800,14 @@ fn sens_start(app: &tauri::AppHandle) -> Result<bool, String> {
         .into_iter()
         .find(|p| p.exists())
         .ok_or_else(|| "Leitor de sensores não encontrado nesta versão".to_string())?;
+    // roda de uma cópia em %LOCALAPPDATA%: assim a pasta de instalação nunca fica travada na atualização
+    let exe = sens_prepare_dir(&exe).unwrap_or(exe);
     let mut cmd = Command::new(&exe);
     if let Some(dir) = exe.parent() {
         cmd.current_dir(dir);
     }
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // stdin fica aberto (e preso ao Child): quando o app morre, o Windows fecha o cano e o leitor sai sozinho
+    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     cmd.creation_flags(CREATE_NO_WINDOW);
     let mut child = cmd.spawn().map_err(|e| format!("Não consegui iniciar o leitor de sensores: {e}"))?;
     if let Some(out) = child.stdout.take() {

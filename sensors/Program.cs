@@ -35,6 +35,17 @@ namespace ClearSensors
 
         private static int Main()
         {
+            // O CLEAN mantém a entrada padrão aberta. Quando o app fecha (ou é encerrado, ou o instalador
+            // o derruba), ela fecha junto: este leitor percebe na hora e sai, sem ficar preso na memória
+            // nem travar a atualização do arquivo.
+            Thread watcher = new Thread(() =>
+            {
+                try { while (Console.In.Read() != -1) { } } catch (Exception) { }
+                Environment.Exit(0);
+            });
+            watcher.IsBackground = true;
+            watcher.Start();
+
             Computer pc = new Computer();
             pc.IsCpuEnabled = true;
             pc.IsGpuEnabled = true;
