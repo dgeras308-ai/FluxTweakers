@@ -5986,6 +5986,7 @@ fpsPanel.innerHTML = `
         <button type="button" class="pf-btn" id="hudBtn">Ligar overlay</button>
       </div>
       <p class="pf-card-note" id="hudNote" style="margin-top:10px" hidden></p>
+      <button type="button" class="pf-btn" id="pmInstallBtn" style="margin-top:10px" hidden>Instalar medidor de FPS</button>
       <div class="hud-pos" id="hudPos">
         <button type="button" data-pos="top-center">Topo centro</button>
         <button type="button" data-pos="top-left">Topo esquerda</button>
@@ -13047,9 +13048,87 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
+// ---------- Medidor de FPS (PresentMon já vem dentro do CLEAN): caixinha para instalar ----------
+(function(){
+  const T = ()=> window.__TAURI__ && window.__TAURI__.core;
+  const sleep = ms => new Promise(r=>setTimeout(r,ms));
+  const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+  const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
+  async function status(){ try{ return await T().invoke('presentmon_status'); }catch(e){ return null; } }
+
+  function box(st){
+    if(document.getElementById('wnOverlay')) return;
+    const ov = document.createElement('div');
+    ov.id = 'wnOverlay';
+    const close = ()=> ov.remove();
+    const render = (html, buttons)=>{
+      ov.innerHTML = '<div class="wn-card" role="dialog" aria-modal="true" style="max-width:460px">' +
+        '<div class="wn-head"><p class="wn-kicker">Overlay no jogo</p><h2 class="wn-title">Medidor de FPS</h2></div>' +
+        '<div class="wn-body" style="font-size:13px;line-height:1.55;color:var(--muted)">' + html + '</div>' +
+        '<div class="wn-foot" style="gap:10px">' + buttons + '</div></div>';
+    };
+    const ghost = 'style="background:transparent;border:1px solid var(--item-border);color:var(--muted)"';
+    render('<p style="margin:0 0 8px">Para mostrar o <b style="color:var(--text)">FPS real</b> do jogo, o CLEAN usa o <b style="color:var(--text)">PresentMon</b>, a ferramenta oficial da Intel. Ela já vem dentro do app: <b style="color:var(--text)">nada é baixado</b>, só precisa da sua permissão para instalar.</p>',
+      '<button class="wn-btn" id="pmNo" ' + ghost + '>Agora não</button><button class="wn-btn" id="pmYes">Instalar</button>');
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if(e.target === ov) close(); });
+    ov.addEventListener('click', async e => {
+      const id = e.target && e.target.id;
+      if(id === 'pmNo'){ set('fx_pm_snooze', window.__appVer || '1'); close(); }
+      if(id === 'pmYes'){
+        e.target.disabled = true; e.target.textContent = 'Instalando...';
+        try{
+          await T().invoke('presentmon_install');
+          const s2 = await status();
+          if(s2 && !s2.elevated){
+            render('<p style="margin:0 0 8px"><b style="color:var(--text)">Instalado.</b> Falta uma coisa: para medir o FPS, o Windows exige que o CLEAN esteja aberto como <b style="color:var(--text)">administrador</b>. Posso reabrir agora (o Windows vai pedir permissão).</p>',
+              '<button class="wn-btn" id="pmLater" ' + ghost + '>Mais tarde</button><button class="wn-btn" id="pmAdmin">Reabrir como administrador</button>');
+          } else {
+            if(typeof showToast === 'function') showToast('Medidor de FPS instalado.', 'success');
+            close();
+          }
+        }catch(err){
+          if(typeof showToast === 'function') showToast(String(err), 'error');
+          e.target.disabled = false; e.target.textContent = 'Tentar de novo';
+        }
+      }
+      if(id === 'pmLater') close();
+      if(id === 'pmAdmin'){
+        e.target.disabled = true; e.target.textContent = 'Aguardando permissão...';
+        try{ await T().invoke('relaunch_as_admin'); }
+        catch(err){ if(typeof showToast === 'function') showToast(String(err), 'error'); e.target.disabled = false; e.target.textContent = 'Reabrir como administrador'; }
+      }
+    });
+  }
+
+  // botão no card do overlay (aparece enquanto o medidor não estiver instalado)
+  document.addEventListener('click', async e => {
+    if(e.target && e.target.id === 'pmInstallBtn'){ const st = await status(); if(st) box(st); }
+  });
+  setInterval(async ()=>{
+    const b = document.getElementById('pmInstallBtn'); if(!b || !T()) return;
+    const st = await status(); b.hidden = !st || st.installed;
+  }, 3000);
+
+  // ao instalar/atualizar: pergunta uma vez por versão enquanto não estiver instalado
+  (async function init(){
+    if(!T()) return;
+    try{ window.__appVer = await window.__TAURI__.app.getVersion(); }catch(e){}
+    for(let i=0;i<60;i++){ const ac = document.getElementById('appContent'); if(ac && !ac.hidden) break; await sleep(700); }
+    await sleep(1500);
+    const st = await status();
+    if(!st || st.installed) return;
+    if(get('fx_pm_snooze') === (window.__appVer || '1')) return;
+    while(document.getElementById('wnOverlay')) await sleep(800); // espera o aviso de novidades fechar
+    box(st);
+  })();
+})();
+
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.114', date:'09/12/2026', items:[
+    '<b>Medidor de FPS com instalação guiada</b>: o PresentMon já vem dentro do CLEAN (nada é baixado). Ao instalar ou atualizar, aparece uma caixinha para instalar o medidor com um clique e, se precisar, reabrir o CLEAN como administrador. Também dá para instalar pelo card do overlay, na aba Desempenho.' ] },
   { v:'1.1.113', date:'09/12/2026', items:[
     '<b>Overlay com sensores de verdade</b>: o CLEAN agora traz embutido o leitor de sensores LibreHardwareMonitor (GPU AMD, NVIDIA e Intel: uso, temperatura e watts; CPU: uso igual ao do Afterburner e temperatura quando o driver permite). O <b>FPS</b> passa a vir direto do RTSS (MSI Afterburner) quando ele está aberto, ficando idêntico ao que ele mostra; sem o RTSS, continua usando o medidor próprio.' ] },
   { v:'1.1.112', date:'09/12/2026', items:[

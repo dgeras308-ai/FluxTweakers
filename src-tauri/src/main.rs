@@ -5257,6 +5257,72 @@ fn pm_kill() {
     }
 }
 
+/// Onde fica a cópia instalada do PresentMon (fora da pasta Temp, que a limpeza de cache esvazia).
+fn pm_install_path() -> std::path::PathBuf {
+    let base = std::env::var("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::env::temp_dir());
+    base.join("CLEAN").join("PresentMon").join("PresentMon.exe")
+}
+
+fn pm_is_installed() -> bool {
+    fs::metadata(pm_install_path()).map(|m| m.len() == PRESENTMON_EXE.len() as u64).unwrap_or(false)
+}
+
+/// O PresentMon já foi instalado? O CLEAN está rodando como administrador (necessário para medir FPS)?
+#[tauri::command]
+fn presentmon_status() -> serde_json::Value {
+    #[cfg(target_os = "windows")]
+    let elevated = is_process_elevated();
+    #[cfg(not(target_os = "windows"))]
+    let elevated = false;
+    serde_json::json!({ "installed": pm_is_installed(), "elevated": elevated })
+}
+
+/// Instala o PresentMon que já vem dentro do CLEAN (nada é baixado da internet).
+#[tauri::command]
+fn presentmon_install() -> Result<String, String> {
+    let path = pm_install_path();
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| format!("Não consegui criar a pasta do medidor de FPS: {e}"))?;
+    }
+    fs::write(&path, PRESENTMON_EXE).map_err(|e| format!("Não consegui instalar o medidor de FPS: {e}"))?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+/// Reabre o CLEAN como administrador (o Windows mostra o pedido de permissão). Só fecha este se der certo.
+#[tauri::command]
+async fn relaunch_as_admin(app: tauri::AppHandle) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let path = exe.to_string_lossy().replace('\'', "''");
+        let script = format!("Start-Process -FilePath '{}' -Verb RunAs", path);
+        let ok = tokio::task::spawn_blocking(move || {
+            Command::new("powershell")
+                .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", script.as_str()])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false)
+        })
+        .await
+        .map_err(|e| format!("Falha interna: {e}"))?;
+        if ok {
+            pm_kill();
+            app.exit(0);
+            Ok(true)
+        } else {
+            Err("O pedido de administrador foi cancelado".to_string())
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = &app;
+        Err("Disponível apenas no Windows".to_string())
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn pm_start() -> Result<bool, String> {
     use std::io::{BufRead, BufReader};
@@ -5271,13 +5337,10 @@ fn pm_start() -> Result<bool, String> {
         }
         *g = None;
     }
-    let dir = std::env::temp_dir().join("FluxTweakers");
-    let _ = fs::create_dir_all(&dir);
-    let exe = dir.join("PresentMon.exe");
-    let need = fs::metadata(&exe).map(|m| m.len() != PRESENTMON_EXE.len() as u64).unwrap_or(true);
-    if need {
-        fs::write(&exe, PRESENTMON_EXE).map_err(|e| format!("Não consegui preparar o medidor de FPS: {e}"))?;
+    if !pm_is_installed() {
+        return Err("O medidor de FPS ainda não foi instalado (use o aviso do CLEAN ou o botão no card do overlay)".to_string());
     }
+    let exe = pm_install_path();
     // 1) métricas v2 com FrameType (permite descartar os quadros gerados pelo driver: AMD AFMF, XeSS-FG);
     // 2) métricas v1; 3) padrão. Só passa ao próximo modo se o anterior não iniciar ou tiver cabeçalho desconhecido.
     let arg_sets: [&[&str]; 3] = [
@@ -8511,7 +8574,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));
