@@ -13015,7 +13015,9 @@ document.addEventListener('mousemove', (e)=>{
     const n=document.getElementById('hudNote');
     if(n){ let e=''; try{ e = localStorage.getItem('fx_hud_fps_err') || ''; }catch(x){} let a=''; try{ a = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){} const dbg = window.__hudDbg || ''; const parts = dbg.split(' || '); const resumo = parts[0] || ''; const detalhe = parts[1] || '';
     const rtss = a.indexOf('(RTSS)') >= 0;
-    const msg = !on ? '' : (e ? ('FPS indisponível: ' + e) : (a ? ('Medindo o FPS de: ' + a + (!rtss && resumo ? ' — ' + resumo : '')) : (detalhe ? ('Sem FPS ainda. Diagnóstico: ' + detalhe) : ''))); n.textContent = msg; n.style.color = e ? '#f2555f' : ''; n.hidden = !msg; }
+    const msg = !on ? '' : (e ? ('FPS indisponível: ' + e) : (a ? ('Medindo o FPS de: ' + a + (!rtss && resumo ? ' — ' + resumo : '')) : (detalhe ? ('Sem FPS ainda. Diagnóstico: ' + detalhe) : ''))); let abOn=false; try{ abOn = localStorage.getItem('fx_hud_ab')==='1'; }catch(x){}
+    const fullMsg = (on && abOn ? 'Usando os dados do MSI Afterburner (CPU, GPU, temperaturas e watts iguais aos dele). ' : '') + msg;
+    n.textContent = fullMsg; n.style.color = e ? '#f2555f' : ''; n.hidden = !fullMsg; }
     document.querySelectorAll('#hudPos button').forEach(x=>x.classList.toggle('on', x.dataset.pos===getPos()));
   }
   async function status(){ try{ return !!(await T().invoke('hud_status')); }catch(e){ return false; } }
@@ -13129,6 +13131,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.119', date:'11/12/2026', items:[
+    '<b>Overlay igual ao do Afterburner</b>: quando o MSI Afterburner está aberto, o CLEAN passa a ler os mesmos sensores dele (uso e temperatura de CPU e GPU, watts), então os números batem com o overlay dele. O FPS vindo do RTSS agora usa a média do próprio RTSS, o mesmo valor que ele mostra no jogo.' ] },
   { v:'1.1.118', date:'10/12/2026', items:[
     '<b>Overlay mais fiel</b>: o uso da GPU volta a usar o mesmo contador do Gerenciador de Tarefas (a biblioteca de sensores ficou só para temperatura, potência e clock), e o FPS agora usa a medida do próprio jogo, que ignora os quadros que o driver gera. O card do overlay mostra de onde vem o número do FPS.' ] },
   { v:'1.1.117', date:'10/12/2026', items:[

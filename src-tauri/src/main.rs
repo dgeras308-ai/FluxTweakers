@@ -5700,7 +5700,15 @@ fn rtss_fps(fg: u32) -> Option<(f64, String)> {
                     if t1 <= t0 || frames == 0 || tick.wrapping_sub(t1) > 2500 {
                         continue;
                     }
-                    let fps = 1000.0 * frames as f64 / (t1 - t0) as f64;
+                    let mut fps = 1000.0 * frames as f64 / (t1 - t0) as f64;
+                    // v2.5+: dwStatFrameTimeBufFramerate (em 0,1 FPS) é o FPS na janela de média do RTSS,
+                    // o mesmo valor que ele mostra no OSD do Afterburner
+                    if rd(4) >= 0x0002_0005 && entry >= 5028 {
+                        let avg10 = rd(e + 5024);
+                        if avg10 > 0 {
+                            fps = avg10 as f64 / 10.0;
+                        }
+                    }
                     let mut name = String::new();
                     for k in 0..260usize {
                         let b = *base.add(e + 4 + k);
@@ -5723,6 +5731,105 @@ fn rtss_fps(fg: u32) -> Option<(f64, String)> {
         UnmapViewOfFile(base);
         CloseHandle(h);
         best
+    }
+}
+
+/// Sensores do MSI Afterburner (memória compartilhada "MAHMSharedMemory"): os mesmos números que o
+/// overlay do Afterburner mostra (uso e temperatura da GPU, uso e temperatura da CPU, watts, clocks).
+/// Devolve None se o Afterburner não estiver aberto.
+#[cfg(target_os = "windows")]
+fn mahm_sample() -> Option<serde_json::Value> {
+    extern "system" {
+        fn OpenFileMappingA(access: u32, inherit: i32, name: *const u8) -> isize;
+        fn MapViewOfFile(h: isize, access: u32, hi: u32, lo: u32, bytes: usize) -> *mut u8;
+        fn UnmapViewOfFile(p: *const u8) -> i32;
+        fn CloseHandle(h: isize) -> i32;
+    }
+    unsafe {
+        let h = OpenFileMappingA(4, 0, b"MAHMSharedMemory\0".as_ptr());
+        if h == 0 {
+            return None;
+        }
+        let base = MapViewOfFile(h, 4, 0, 0, 0);
+        if base.is_null() {
+            CloseHandle(h);
+            return None;
+        }
+        let rd = |off: usize| -> u32 { std::ptr::read_unaligned(base.add(off) as *const u32) };
+        let cstr = |off: usize, max: usize| -> String {
+            let mut t = String::new();
+            for k in 0..max {
+                let b = *base.add(off + k);
+                if b == 0 {
+                    break;
+                }
+                t.push(b as char);
+            }
+            t
+        };
+        let mut out: Option<serde_json::Value> = None;
+        // 'MAHM' = 0x4D41484D. Cabeçalho: assinatura, versão, tamanho do cabeçalho, nº de entradas, tamanho da entrada.
+        if rd(0) == 0x4D41_484D {
+            let hs = rd(8) as usize;
+            let n = rd(12) as usize;
+            let es = rd(16) as usize;
+            if hs >= 24 && hs < 4096 && n > 0 && n <= 512 && es >= 1316 && es < 4096 {
+                let (mut gpu_usage, mut gpu_temp, mut gpu_power, mut gpu_clock): (Option<f64>, Option<f64>, Option<f64>, Option<f64>) = (None, None, None, None);
+                let (mut cpu_usage, mut cpu_temp, mut cpu_power, mut cpu_clock): (Option<f64>, Option<f64>, Option<f64>, Option<f64>) = (None, None, None, None);
+                for i in 0..n {
+                    let e = hs + i * es;
+                    let name = cstr(e, 260).to_lowercase();
+                    let units = cstr(e + 260, 260);
+                    // cada entrada: 5 textos de 260 bytes e depois o valor (float); FLT_MAX = indisponível
+                    let v = f32::from_bits(rd(e + 1300));
+                    if !v.is_finite() || v > 1.0e30 {
+                        continue;
+                    }
+                    let v = ((v as f64) * 10.0).round() / 10.0;
+                    match name.as_str() {
+                        "gpu usage" | "gpu1 usage" => gpu_usage = Some(v),
+                        "gpu temperature" | "gpu1 temperature" => gpu_temp = Some(v),
+                        "power" | "gpu1 power" => {
+                            if units.trim().eq_ignore_ascii_case("w") {
+                                gpu_power = Some(v);
+                            }
+                        }
+                        "core clock" | "gpu1 core clock" => gpu_clock = Some(v),
+                        "cpu usage" => cpu_usage = Some(v),
+                        "cpu temperature" => cpu_temp = Some(v),
+                        "cpu power" => {
+                            if units.trim().eq_ignore_ascii_case("w") || units.trim().is_empty() {
+                                cpu_power = Some(v);
+                            }
+                        }
+                        "cpu clock" => cpu_clock = Some(v),
+                        _ => {}
+                    }
+                }
+                if gpu_usage.is_some() || cpu_usage.is_some() || gpu_temp.is_some() || cpu_temp.is_some() {
+                    out = Some(serde_json::json!({
+                        "gpu_usage": gpu_usage, "gpu_temp": gpu_temp, "gpu_power": gpu_power, "gpu_clock": gpu_clock,
+                        "cpu_usage": cpu_usage, "cpu_temp": cpu_temp, "cpu_power": cpu_power, "cpu_clock": cpu_clock
+                    }));
+                }
+            }
+        }
+        UnmapViewOfFile(base);
+        CloseHandle(h);
+        out
+    }
+}
+
+/// Leitura atual do MSI Afterburner (null se ele não estiver aberto).
+#[tauri::command]
+fn hud_afterburner() -> serde_json::Value {
+    #[cfg(target_os = "windows")]
+    {
+        mahm_sample().unwrap_or(serde_json::Value::Null)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        serde_json::Value::Null
     }
 }
 
@@ -8747,7 +8854,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, hud_afterburner, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));
