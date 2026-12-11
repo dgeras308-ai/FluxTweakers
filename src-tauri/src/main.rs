@@ -5332,6 +5332,8 @@ static PM_HEADER_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 static PM_HEADER_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static PM_ROWS_OK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static PM_ROWS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static PM_ROWS_NA: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static PM_COL_NAME: Mutex<String> = Mutex::new(String::new());
 
 /// Procura uma coluna pelo nome, sem diferenciar maiúsculas de minúsculas.
 fn pm_col(cols: &[&str], names: &[&str]) -> Option<usize> {
@@ -5461,6 +5463,10 @@ fn pm_start() -> Result<bool, String> {
         PM_HEADER_OK.store(false, Ordering::Relaxed);
         PM_ROWS_OK.store(0, Ordering::Relaxed);
         PM_ROWS_GEN.store(0, Ordering::Relaxed);
+        PM_ROWS_NA.store(0, Ordering::Relaxed);
+        if let Ok(mut c) = PM_COL_NAME.lock() {
+            c.clear();
+        }
         if let Ok(mut f) = PM_FRAMES.lock() {
             *f = Some(std::collections::HashMap::new());
         }
@@ -5533,7 +5539,12 @@ fn pm_start() -> Result<bool, String> {
                             }
                             let a = pm_col(&cols, &["Application", "ProcessName"]);
                             let p = pm_col(&cols, &["ProcessID", "PID"]);
-                            let f = pm_col(&cols, &["MsBetweenPresents", "FrameTime", "MsBetweenAppStart"]);
+                            let f = pm_col(&cols, &["MsBetweenAppStart", "FrameTime", "MsBetweenPresents"]);
+                            if let Some(fi) = f {
+                                if let Ok(mut cn) = PM_COL_NAME.lock() {
+                                    *cn = cols[fi].trim().to_string();
+                                }
+                            }
                             let tc = pm_col(&cols, &["CPUStartTime"]).map(|i| (i, 1.0)).or_else(|| pm_col(&cols, &["TimeInSeconds"]).map(|i| (i, 1000.0)));
                             if let (Some(a), Some(p)) = (a, p) {
                                 if f.is_some() || tc.is_some() {
@@ -5578,9 +5589,14 @@ fn pm_start() -> Result<bool, String> {
                             let key = (pid, chain);
                             let direct: Option<f64> = c.f.and_then(|i| cols.get(i)).and_then(|x| x.trim().parse::<f64>().ok());
                             let abs_t: Option<f64> = c.t.and_then(|(i, k)| cols.get(i).and_then(|x| x.trim().parse::<f64>().ok()).map(|v| v * k));
-                            let ms = match direct {
-                                Some(v) => v,
-                                None => match abs_t {
+                            let ms = match (c.f, direct) {
+                                (Some(_), Some(v)) => v,
+                                (Some(_), None) => {
+                                    // "NA": quadro que não é do aplicativo (gerado pelo driver, por exemplo)
+                                    PM_ROWS_NA.fetch_add(1, Ordering::Relaxed);
+                                    continue;
+                                }
+                                (None, _) => match abs_t {
                                     Some(now_t) => {
                                         let prev = last_t.insert(key.clone(), now_t);
                                         match prev {
@@ -5867,11 +5883,21 @@ fn hud_sensors() -> serde_json::Value {
 #[tauri::command]
 fn hud_fps_debug() -> String {
     let d = PM_DIAG.lock().map(|d| d.clone()).unwrap_or_default();
+    let col = PM_COL_NAME.lock().map(|c| c.clone()).unwrap_or_default();
+    let ok = PM_ROWS_OK.load(std::sync::atomic::Ordering::Relaxed);
+    let gen_n = PM_ROWS_GEN.load(std::sync::atomic::Ordering::Relaxed);
+    let na = PM_ROWS_NA.load(std::sync::atomic::Ordering::Relaxed);
+    // "resumo || detalhe": o resumo é curto e aparece sempre; o detalhe só quando não há FPS
     format!(
-        "{}linhas do jogo: {} | quadros gerados ignorados: {}",
+        "coluna {} · linhas do jogo {} · quadros gerados ignorados {} · sem valor {} || {}linhas do jogo: {} | gerados: {} | sem valor: {}",
+        if col.is_empty() { "?" } else { col.as_str() },
+        ok,
+        gen_n,
+        na,
         d,
-        PM_ROWS_OK.load(std::sync::atomic::Ordering::Relaxed),
-        PM_ROWS_GEN.load(std::sync::atomic::Ordering::Relaxed)
+        ok,
+        gen_n,
+        na
     )
 }
 

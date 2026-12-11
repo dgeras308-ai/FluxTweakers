@@ -61,7 +61,8 @@
       inv('get_system_stats',{includeGpu:true}).then(function(s){
         $('cpuV').innerHTML = pct(has('cpu_load') ? sens.cpu_load : (cpuUtil != null ? cpuUtil : s.cpu_percent));
         $('ramV').innerHTML = (s.ram_used_gb != null ? s.ram_used_gb.toFixed(1).replace('.',',') : '–') + '<span class="u">GB</span>';
-        var g = has('gpu_load') ? sens.gpu_load : (gpuUtilFromSmi != null ? gpuUtilFromSmi : s.gpu_percent);
+        // uso da GPU igual ao do Gerenciador de Tarefas (contador de engines do Windows); sensores só como reserva
+        var g = s.gpu_percent != null ? s.gpu_percent : (has('gpu_load') ? sens.gpu_load : gpuUtilFromSmi);
         $('gpuV').innerHTML = g != null ? pct(g) : '–';
       }).catch(function(){});
     }

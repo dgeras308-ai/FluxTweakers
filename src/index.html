@@ -13013,7 +13013,9 @@ document.addEventListener('mousemove', (e)=>{
   function paint(on){
     const b=document.getElementById('hudBtn'); if(b){ b.textContent = on ? 'Desligar overlay' : 'Ligar overlay'; }
     const n=document.getElementById('hudNote');
-    if(n){ let e=''; try{ e = localStorage.getItem('fx_hud_fps_err') || ''; }catch(x){} let a=''; try{ a = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){} const msg = !on ? '' : (e ? ('FPS indisponível: ' + e) : (a ? ('Medindo o FPS de: ' + a) : (window.__hudDbg ? ('Sem FPS ainda. Diagnóstico: ' + window.__hudDbg) : ''))); n.textContent = msg; n.style.color = e ? '#f2555f' : ''; n.hidden = !msg; }
+    if(n){ let e=''; try{ e = localStorage.getItem('fx_hud_fps_err') || ''; }catch(x){} let a=''; try{ a = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){} const dbg = window.__hudDbg || ''; const parts = dbg.split(' || '); const resumo = parts[0] || ''; const detalhe = parts[1] || '';
+    const rtss = a.indexOf('(RTSS)') >= 0;
+    const msg = !on ? '' : (e ? ('FPS indisponível: ' + e) : (a ? ('Medindo o FPS de: ' + a + (!rtss && resumo ? ' — ' + resumo : '')) : (detalhe ? ('Sem FPS ainda. Diagnóstico: ' + detalhe) : ''))); n.textContent = msg; n.style.color = e ? '#f2555f' : ''; n.hidden = !msg; }
     document.querySelectorAll('#hudPos button').forEach(x=>x.classList.toggle('on', x.dataset.pos===getPos()));
   }
   async function status(){ try{ return !!(await T().invoke('hud_status')); }catch(e){ return false; } }
@@ -13036,7 +13038,7 @@ document.addEventListener('mousemove', (e)=>{
     if(!document.getElementById('hudNote')) return;
     const on = await status();
     let app=''; try{ app = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){}
-    if(on && !app && T()){ try{ window.__hudDbg = String(await T().invoke('hud_fps_debug')).slice(0,700); }catch(x){} } else { window.__hudDbg=''; }
+    if(on && T() && !(app.indexOf('(RTSS)') >= 0)){ try{ window.__hudDbg = String(await T().invoke('hud_fps_debug')).slice(0,900); }catch(x){} } else { window.__hudDbg=''; }
     paint(on);
   }, 2000);
   // religa sozinho se estava ligado quando o app foi fechado
@@ -13127,6 +13129,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.118', date:'10/12/2026', items:[
+    '<b>Overlay mais fiel</b>: o uso da GPU volta a usar o mesmo contador do Gerenciador de Tarefas (a biblioteca de sensores ficou só para temperatura, potência e clock), e o FPS agora usa a medida do próprio jogo, que ignora os quadros que o driver gera. O card do overlay mostra de onde vem o número do FPS.' ] },
   { v:'1.1.117', date:'10/12/2026', items:[
     '<b>Instalador resolve sozinho arquivo em uso</b>: se o leitor de sensores de uma versão anterior ainda estiver aberto, o instalador agora o tira do caminho antes de copiar os arquivos novos, então a atualização não trava mais com o erro "Error opening file for writing".' ] },
   { v:'1.1.116', date:'10/12/2026', items:[
