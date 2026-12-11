@@ -5987,6 +5987,11 @@ fpsPanel.innerHTML = `
       </div>
       <p class="pf-card-note" id="hudNote" style="margin-top:10px" hidden></p>
       <button type="button" class="pf-btn" id="pmInstallBtn" style="margin-top:10px" hidden>Instalar medidor de FPS</button>
+      <details id="hudCmp" style="margin-top:14px">
+        <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)">Comparar as fontes dos números (diagnóstico)</summary>
+        <pre id="hudCmpOut" style="margin:10px 0 0;font-size:11.5px;line-height:1.7;white-space:pre-wrap;color:var(--text);font-family:Consolas,monospace">Carregando...</pre>
+        <button type="button" class="pf-btn" id="hudCmpCopy" style="margin-top:10px">Copiar texto</button>
+      </details>
       <div class="hud-pos" id="hudPos">
         <button type="button" data-pos="top-center">Topo centro</button>
         <button type="button" data-pos="top-left">Topo esquerda</button>
@@ -13128,9 +13133,54 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
+// ---------- Overlay: painel que compara, lado a lado, de onde vem cada número ----------
+(function(){
+  const T = ()=> window.__TAURI__ && window.__TAURI__.core;
+  const f = (v)=> (v == null || isNaN(v)) ? '–' : String(Math.round(v*10)/10);
+  let timer = null;
+  async function tick(){
+    const out = document.getElementById('hudCmpOut'); if(!out || !T()) return;
+    const inv = (c,a)=> T().invoke(c,a).catch(()=>null);
+    const [ab,sens,sys,fps,cpu,smi,dbg] = await Promise.all([
+      inv('hud_afterburner'), inv('hud_sensors'), inv('get_system_stats',{includeGpu:true}),
+      inv('hud_fps_compare'), inv('hud_cpu_sample'), inv('gpu_telemetry'), inv('hud_fps_debug')
+    ]);
+    const g = (o,k)=> o ? o[k] : null;
+    const L = [];
+    L.push('Afterburner aberto: ' + (ab ? 'sim' : 'não') + '   |   RTSS no jogo: ' + (fps && fps.rtss ? 'sim' : 'não') + '   |   Sensores embutidos: ' + (sens ? 'sim' : 'não'));
+    L.push('');
+    L.push('CPU %    Afterburner ' + f(g(ab,'cpu_usage')) + '  |  Sensores ' + f(g(sens,'cpu_load')) + '  |  Windows ' + f(g(sys,'cpu_percent')));
+    L.push('GPU %    Afterburner ' + f(g(ab,'gpu_usage')) + '  |  Windows(3D) ' + f(g(sys,'gpu_percent')) + '  |  Sensores ' + f(g(sens,'gpu_load')) + '  |  nvidia-smi ' + f(g(smi,'util')));
+    L.push('CPU °C   Afterburner ' + f(g(ab,'cpu_temp')) + '  |  Sensores ' + f(g(sens,'cpu_temp')) + '  |  Driver ' + f(g(cpu,'temp_c')));
+    L.push('GPU °C   Afterburner ' + f(g(ab,'gpu_temp')) + '  |  Sensores ' + f(g(sens,'gpu_temp')) + '  |  nvidia-smi ' + f(g(smi,'temp_c')));
+    L.push('CPU W    Afterburner ' + f(g(ab,'cpu_power')) + '  |  Sensores ' + f(g(sens,'cpu_power')) + '  |  Driver ' + f(g(cpu,'power_w')));
+    L.push('GPU W    Afterburner ' + f(g(ab,'gpu_power')) + '  |  Sensores ' + f(g(sens,'gpu_power')) + '  |  nvidia-smi ' + f(g(smi,'power_w')));
+    L.push('RAM GB   Windows ' + f(g(sys,'ram_used_gb')));
+    const r = fps && fps.rtss, p = fps && fps.presentmon;
+    L.push('FPS      RTSS ' + (r ? f(r.fps) + ' (' + r.app + ')' : '–') + '  |  PresentMon ' + (p ? f(p.fps) + ' (' + p.app + ')' : '–'));
+    L.push('PresentMon: ' + (dbg ? String(dbg).split(' || ')[0] : '–'));
+    out.textContent = L.join('\n');
+  }
+  document.addEventListener('toggle', (e)=>{
+    if(e.target && e.target.id === 'hudCmp'){
+      clearInterval(timer);
+      if(e.target.open){ tick(); timer = setInterval(tick, 1000); }
+    }
+  }, true);
+  document.addEventListener('click', async (e)=>{
+    if(e.target && e.target.id === 'hudCmpCopy'){
+      const out = document.getElementById('hudCmpOut');
+      try{ await navigator.clipboard.writeText(out ? out.textContent : ''); if(typeof showToast==='function') showToast('Texto copiado. É só colar no chat.', 'success'); }
+      catch(err){ if(typeof showToast==='function') showToast('Não consegui copiar. Tire um print do painel.', 'error'); }
+    }
+  });
+})();
+
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.120', date:'11/12/2026', items:[
+    '<b>Painel de comparação no overlay</b>: no card do overlay (aba Desempenho) tem agora "Comparar as fontes dos números". Ele mostra, ao vivo e lado a lado, CPU, GPU, temperaturas, watts, RAM e FPS vindos do Afterburner, do RTSS, do Windows, dos sensores embutidos e do PresentMon, com um botão para copiar o texto. Serve para descobrir qual fonte bate com a referência.' ] },
   { v:'1.1.119', date:'11/12/2026', items:[
     '<b>Overlay igual ao do Afterburner</b>: quando o MSI Afterburner está aberto, o CLEAN passa a ler os mesmos sensores dele (uso e temperatura de CPU e GPU, watts), então os números batem com o overlay dele. O FPS vindo do RTSS agora usa a média do próprio RTSS, o mesmo valor que ele mostra no jogo.' ] },
   { v:'1.1.118', date:'10/12/2026', items:[

@@ -6073,19 +6073,10 @@ fn pm_fps_of(dq: &std::collections::VecDeque<(std::time::Instant, f64)>, now: st
     Some(n as f64 / sum * 1000.0)
 }
 
-/// FPS atual: do programa em primeiro plano; se ele não estiver apresentando quadros, do que mais apresenta
-/// (ignora o desktop, navegadores e o próprio CLEAN). Dentro de um programa vale a swapchain mais rápida.
-#[tauri::command]
-async fn hud_fps() -> serde_json::Value {
+/// FPS medido pelo PresentMon: do programa em primeiro plano; se ele não estiver apresentando quadros, do que mais
+/// apresenta (ignora o desktop, navegadores e o próprio CLEAN). Dentro de um programa vale a swapchain mais rápida.
+fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
     let now = std::time::Instant::now();
-    let fg = pm_foreground_pid();
-    // Se o RTSS (MSI Afterburner) estiver aberto, usa o FPS dele: é exatamente o que ele mostra no jogo.
-    #[cfg(target_os = "windows")]
-    {
-        if let Some((f, n)) = rtss_fps(fg) {
-            return serde_json::json!({ "fps": f.round(), "app": n, "src": "RTSS" });
-        }
-    }
     let skip = [
         "dwm.exe", "explorer.exe", "msedgewebview2.exe", "fluxtweakers.exe", "clean.exe", "chrome.exe", "msedge.exe",
         "firefox.exe", "opera.exe", "brave.exe", "discord.exe", "steamwebhelper.exe", "searchhost.exe",
@@ -6116,10 +6107,35 @@ async fn hud_fps() -> serde_json::Value {
             }
         }
     }
-    match fg_best.or(any_best) {
+    fg_best.or(any_best)
+}
+
+/// FPS atual: do RTSS (MSI Afterburner) se ele estiver aberto, senão do PresentMon.
+#[tauri::command]
+async fn hud_fps() -> serde_json::Value {
+    let fg = pm_foreground_pid();
+    #[cfg(target_os = "windows")]
+    {
+        if let Some((f, n)) = rtss_fps(fg) {
+            return serde_json::json!({ "fps": f.round(), "app": n, "src": "RTSS" });
+        }
+    }
+    match pm_best_fps(fg) {
         Some((f, n)) => serde_json::json!({ "fps": f.round(), "app": n }),
         None => serde_json::Value::Null,
     }
+}
+
+/// As duas fontes de FPS lado a lado (para o painel de comparação do overlay).
+#[tauri::command]
+fn hud_fps_compare() -> serde_json::Value {
+    let fg = pm_foreground_pid();
+    #[cfg(target_os = "windows")]
+    let rtss = rtss_fps(fg).map(|(f, n)| serde_json::json!({ "fps": (f * 10.0).round() / 10.0, "app": n }));
+    #[cfg(not(target_os = "windows"))]
+    let rtss: Option<serde_json::Value> = None;
+    let pm = pm_best_fps(fg).map(|(f, n)| serde_json::json!({ "fps": (f * 10.0).round() / 10.0, "app": n }));
+    serde_json::json!({ "rtss": rtss, "presentmon": pm })
 }
 
 #[cfg(target_os = "windows")]
@@ -8854,7 +8870,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, hud_afterburner, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_compare, hud_fps_debug, hud_sensors_start, hud_sensors, hud_afterburner, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));
