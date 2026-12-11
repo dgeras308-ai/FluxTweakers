@@ -5659,79 +5659,141 @@ fn pm_start() -> Result<bool, String> {
     Err(last_err)
 }
 
-/// FPS lido da memória compartilhada do RTSS (RivaTuner Statistics Server, usado pelo MSI Afterburner).
-/// Devolve (fps, nome do programa) do jogo em primeiro plano, ou do que mais está desenhando.
+/// Uma entrada da tabela de aplicativos do RTSS (RivaTuner Statistics Server, usado pelo MSI Afterburner).
+#[derive(Clone, Debug)]
+struct RtssEntry {
+    pid: u32,
+    name: String,
+    t0: u32,
+    t1: u32,
+    frames: u32,
+    /// FPS na janela de média do próprio RTSS, em décimos (0 se a versão do RTSS não tiver o campo)
+    avg10: u32,
+}
+
+/// Lê a tabela de aplicativos a partir dos bytes da memória compartilhada (formato RTSSSharedMemory.h, v2.x).
+/// Deslocamentos dentro de cada entrada: pid 0, nome 4..264, flags 264, time0 268, time1 272, frames 276,
+/// frametime 280 e, na v2.5+, dwStatFrameTimeBufFramerate em 5024.
+fn rtss_parse(buf: &[u8]) -> Vec<RtssEntry> {
+    let rd = |off: usize| -> Option<u32> { buf.get(off..off + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])) };
+    let mut out = Vec::new();
+    // 'RTSS' = 0x52545353
+    if rd(0) != Some(0x5254_5353) {
+        return out;
+    }
+    let (version, entry, arr_off, arr_n) = match (rd(4), rd(8), rd(12), rd(16)) {
+        (Some(v), Some(e), Some(o), Some(n)) => (v, e as usize, o as usize, n as usize),
+        _ => return out,
+    };
+    if entry < 284 || arr_n == 0 || arr_n > 512 {
+        return out;
+    }
+    for i in 0..arr_n {
+        let e = arr_off + i * entry;
+        if e + 284 > buf.len() {
+            break;
+        }
+        let pid = rd(e).unwrap_or(0);
+        if pid == 0 {
+            continue;
+        }
+        let name_bytes = &buf[e + 4..e + 264];
+        let end = name_bytes.iter().position(|&b| b == 0).unwrap_or(260);
+        let full = String::from_utf8_lossy(&name_bytes[..end]).to_string();
+        let name = full.rsplit(['\\', '/']).next().unwrap_or("").to_string();
+        let avg10 = if version >= 0x0002_0005 && entry >= 5028 && e + 5028 <= buf.len() { rd(e + 5024).unwrap_or(0) } else { 0 };
+        out.push(RtssEntry {
+            pid,
+            name,
+            t0: rd(e + 268).unwrap_or(0),
+            t1: rd(e + 272).unwrap_or(0),
+            frames: rd(e + 276).unwrap_or(0),
+            avg10,
+        });
+    }
+    out
+}
+
+/// Quando cada entrada do RTSS mudou pela última vez (pelo nosso relógio). Não compara com o relógio do Windows,
+/// porque a base de tempo do RTSS pode ser outra: uma entrada está "viva" se os valores dela continuam mudando.
+static RTSS_SEEN: Mutex<Option<std::collections::HashMap<u32, (u32, u32, std::time::Instant)>>> = Mutex::new(None);
+
+/// Escolhe a entrada do jogo: a do programa em primeiro plano; se não houver, a que mais desenha quadros.
+/// Devolve (fps pela fórmula oficial 1000*frames/(t1-t0), fps médio do RTSS, nome, pid).
+fn rtss_pick(entries: &[RtssEntry], fg: u32) -> Option<(f64, f64, String, u32)> {
+    let now = std::time::Instant::now();
+    let mut seen_guard = RTSS_SEEN.lock().ok()?;
+    let seen = seen_guard.get_or_insert_with(std::collections::HashMap::new);
+    let mut best: Option<(f64, f64, String, u32)> = None;
+    for e in entries {
+        let changed = match seen.get(&e.pid) {
+            Some((t1, fr, _)) => *t1 != e.t1 || *fr != e.frames,
+            None => true,
+        };
+        if changed {
+            seen.insert(e.pid, (e.t1, e.frames, now));
+        }
+        let last_change = seen.get(&e.pid).map(|x| x.2).unwrap_or(now);
+        if now.saturating_duration_since(last_change).as_millis() > 3000 {
+            continue;
+        }
+        if e.frames == 0 || e.t1 <= e.t0 {
+            continue;
+        }
+        let fps = 1000.0 * e.frames as f64 / (e.t1 - e.t0) as f64;
+        let avg = e.avg10 as f64 / 10.0;
+        if e.pid == fg {
+            return Some((fps, avg, e.name.clone(), e.pid));
+        }
+        if best.as_ref().map(|b| fps > b.0).unwrap_or(true) {
+            best = Some((fps, avg, e.name.clone(), e.pid));
+        }
+    }
+    best
+}
+
+/// Entradas do RTSS lidas da memória compartilhada (vazio se o RTSS não estiver aberto).
 #[cfg(target_os = "windows")]
-fn rtss_fps(fg: u32) -> Option<(f64, String)> {
+fn rtss_entries() -> Vec<RtssEntry> {
     extern "system" {
         fn OpenFileMappingA(access: u32, inherit: i32, name: *const u8) -> isize;
         fn MapViewOfFile(h: isize, access: u32, hi: u32, lo: u32, bytes: usize) -> *mut u8;
         fn UnmapViewOfFile(p: *const u8) -> i32;
         fn CloseHandle(h: isize) -> i32;
-        fn GetTickCount() -> u32;
     }
     unsafe {
         let h = OpenFileMappingA(4, 0, b"RTSSSharedMemoryV2\0".as_ptr());
         if h == 0 {
-            return None;
+            return Vec::new();
         }
         let base = MapViewOfFile(h, 4, 0, 0, 0);
         if base.is_null() {
             CloseHandle(h);
-            return None;
+            return Vec::new();
         }
         let rd = |off: usize| -> u32 { std::ptr::read_unaligned(base.add(off) as *const u32) };
-        let mut best: Option<(f64, String)> = None;
+        let mut out = Vec::new();
         if rd(0) == 0x5254_5353 {
             let entry = rd(8) as usize;
             let arr_off = rd(12) as usize;
             let arr_n = rd(16) as usize;
-            if entry >= 284 && arr_n > 0 && arr_n <= 512 && arr_off < 1_000_000 {
-                let tick = GetTickCount();
-                for i in 0..arr_n {
-                    let e = arr_off + i * entry;
-                    let pid = rd(e);
-                    if pid == 0 {
-                        continue;
-                    }
-                    let t0 = rd(e + 268);
-                    let t1 = rd(e + 272);
-                    let frames = rd(e + 276);
-                    if t1 <= t0 || frames == 0 || tick.wrapping_sub(t1) > 2500 {
-                        continue;
-                    }
-                    let mut fps = 1000.0 * frames as f64 / (t1 - t0) as f64;
-                    // v2.5+: dwStatFrameTimeBufFramerate (em 0,1 FPS) é o FPS na janela de média do RTSS,
-                    // o mesmo valor que ele mostra no OSD do Afterburner
-                    if rd(4) >= 0x0002_0005 && entry >= 5028 {
-                        let avg10 = rd(e + 5024);
-                        if avg10 > 0 {
-                            fps = avg10 as f64 / 10.0;
-                        }
-                    }
-                    let mut name = String::new();
-                    for k in 0..260usize {
-                        let b = *base.add(e + 4 + k);
-                        if b == 0 {
-                            break;
-                        }
-                        name.push(b as char);
-                    }
-                    let exe = name.rsplit(['\\', '/']).next().unwrap_or("").to_string();
-                    if pid == fg {
-                        best = Some((fps, exe));
-                        break;
-                    }
-                    if best.as_ref().map(|b| fps > b.0).unwrap_or(true) {
-                        best = Some((fps, exe));
-                    }
-                }
+            let total = arr_off.saturating_add(arr_n.saturating_mul(entry));
+            if entry >= 284 && arr_n > 0 && arr_n <= 512 && total > 0 && total <= 16 * 1024 * 1024 {
+                let slice = std::slice::from_raw_parts(base as *const u8, total);
+                out = rtss_parse(slice);
             }
         }
         UnmapViewOfFile(base);
         CloseHandle(h);
-        best
+        out
     }
+}
+
+/// FPS do RTSS (jogo em primeiro plano ou o que mais desenha): fórmula oficial do RTSS, 1000*frames/(t1-t0).
+#[cfg(target_os = "windows")]
+fn rtss_fps(fg: u32) -> Option<(f64, String)> {
+    let entries = rtss_entries();
+    rtss_pick(&entries, fg).map(|(f, _avg, n, _pid)| (f, n))
 }
 
 /// Sensores do MSI Afterburner (memória compartilhada "MAHMSharedMemory"): os mesmos números que o
@@ -6126,16 +6188,22 @@ async fn hud_fps() -> serde_json::Value {
     }
 }
 
-/// As duas fontes de FPS lado a lado (para o painel de comparação do overlay).
+/// As fontes de FPS lado a lado (para o painel de comparação do overlay), com o que o RTSS está expondo.
 #[tauri::command]
 fn hud_fps_compare() -> serde_json::Value {
     let fg = pm_foreground_pid();
+    let r1 = |v: f64| (v * 10.0).round() / 10.0;
     #[cfg(target_os = "windows")]
-    let rtss = rtss_fps(fg).map(|(f, n)| serde_json::json!({ "fps": (f * 10.0).round() / 10.0, "app": n }));
+    let entries = rtss_entries();
     #[cfg(not(target_os = "windows"))]
-    let rtss: Option<serde_json::Value> = None;
-    let pm = pm_best_fps(fg).map(|(f, n)| serde_json::json!({ "fps": (f * 10.0).round() / 10.0, "app": n }));
-    serde_json::json!({ "rtss": rtss, "presentmon": pm })
+    let entries: Vec<RtssEntry> = Vec::new();
+    let rtss = rtss_pick(&entries, fg).map(|(f, avg, n, pid)| serde_json::json!({ "fps": r1(f), "avg": r1(avg), "app": n, "pid": pid }));
+    let info: Vec<String> = entries
+        .iter()
+        .map(|e| format!("{} (pid {}): {} quadros em {} ms", e.name, e.pid, e.frames, e.t1.wrapping_sub(e.t0)))
+        .collect();
+    let pm = pm_best_fps(fg).map(|(f, n)| serde_json::json!({ "fps": r1(f), "app": n }));
+    serde_json::json!({ "rtss": rtss, "presentmon": pm, "rtss_entries": info, "foreground_pid": fg })
 }
 
 #[cfg(target_os = "windows")]

@@ -13157,7 +13157,8 @@ document.addEventListener('mousemove', (e)=>{
     L.push('GPU W    Afterburner ' + f(g(ab,'gpu_power')) + '  |  Sensores ' + f(g(sens,'gpu_power')) + '  |  nvidia-smi ' + f(g(smi,'power_w')));
     L.push('RAM GB   Windows ' + f(g(sys,'ram_used_gb')));
     const r = fps && fps.rtss, p = fps && fps.presentmon;
-    L.push('FPS      RTSS ' + (r ? f(r.fps) + ' (' + r.app + ')' : '–') + '  |  PresentMon ' + (p ? f(p.fps) + ' (' + p.app + ')' : '–'));
+    L.push('FPS      RTSS ' + (r ? f(r.fps) + ' (' + r.app + ')' : '–') + '  |  média do RTSS ' + (r ? f(r.avg) : '–') + '  |  PresentMon ' + (p ? f(p.fps) + ' (' + p.app + ')' : '–'));
+    L.push('RTSS entradas: ' + (fps && fps.rtss_entries && fps.rtss_entries.length ? fps.rtss_entries.join(' ; ') : 'nenhuma') + '  |  janela em foco (pid): ' + (fps ? fps.foreground_pid : '–'));
     L.push('PresentMon: ' + (dbg ? String(dbg).split(' || ')[0] : '–'));
     out.textContent = L.join('\n');
   }
@@ -13179,6 +13180,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.121', date:'11/12/2026', items:[
+    '<b>FPS vindo do RTSS corrigido</b>: o CLEAN descartava o FPS do RTSS por um teste de "entrada ativa" que dependia do relógio do Windows. Agora ele só confere se os valores do RTSS continuam mudando e usa a fórmula oficial do RTSS, então o FPS bate com o do Afterburner.' ] },
   { v:'1.1.120', date:'11/12/2026', items:[
     '<b>Painel de comparação no overlay</b>: no card do overlay (aba Desempenho) tem agora "Comparar as fontes dos números". Ele mostra, ao vivo e lado a lado, CPU, GPU, temperaturas, watts, RAM e FPS vindos do Afterburner, do RTSS, do Windows, dos sensores embutidos e do PresentMon, com um botão para copiar o texto. Serve para descobrir qual fonte bate com a referência.' ] },
   { v:'1.1.119', date:'11/12/2026', items:[
