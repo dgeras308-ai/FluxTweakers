@@ -5986,6 +5986,7 @@ fpsPanel.innerHTML = `
         <button type="button" class="pf-btn" id="hudBtn">Ligar overlay</button>
       </div>
       <p class="pf-card-note" id="hudNote" style="margin-top:10px" hidden></p>
+      <p class="pf-card-note" id="fsNote" style="margin-top:12px;color:#f2a33a" hidden></p>
       <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--item-border)">
         <p class="pf-card-title" style="font-size:13px">Em tela cheia (dentro do jogo)</p>
         <p class="pf-card-note">Em <b>tela cheia de verdade</b> o Windows não deixa nenhuma janela ficar por cima do jogo, então a pílula some. Ligando isto, o CLEAN escreve uma linha com as métricas no OSD do RTSS (Afterburner), que desenha dentro do jogo e funciona em tela cheia. Precisa do Afterburner/RTSS aberto. Se o seu Afterburner já mostra os mesmos itens, desligue-os lá para não repetir.</p>
@@ -13177,6 +13178,20 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
+// ---------- Overlay: avisa quando o jogo está em tela cheia exclusiva (a pílula não consegue aparecer) ----------
+(function(){
+  const T = ()=> window.__TAURI__ && window.__TAURI__.core;
+  setInterval(async ()=>{
+    const n = document.getElementById('fsNote'); if(!n || !T()) return;
+    let on = false; try{ on = !!(await T().invoke('hud_status')); }catch(e){}
+    let st = null; try{ st = await T().invoke('hud_fullscreen_state'); }catch(e){}
+    if(on && st && st.exclusive){
+      n.hidden = false;
+      n.textContent = 'Tem um jogo em tela cheia exclusiva agora. Nesse modo o Windows não deixa nenhuma janela ficar por cima do jogo, então a pílula não aparece. Mude o jogo para "janela sem bordas" (no MTA: Configurações > Vídeo > Modo de tela cheia > Janela sem bordas) e a pílula do CLEAN aparece sozinha, sem Afterburner.';
+    } else { n.hidden = true; }
+  }, 2500);
+})();
+
 // ---------- Overlay: painel que compara, lado a lado, de onde vem cada número ----------
 (function(){
   const T = ()=> window.__TAURI__ && window.__TAURI__.core;
@@ -13230,6 +13245,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.126', date:'12/12/2026', items:[
+    '<b>Aviso de tela cheia exclusiva</b>: o card do overlay agora avisa quando há um jogo em tela cheia exclusiva (modo em que o Windows não deixa nenhuma janela ficar por cima do jogo) e explica como deixar o jogo em janela sem bordas para a pílula aparecer, sem depender do Afterburner.' ] },
   { v:'1.1.125', date:'12/12/2026', items:[
     '<b>Métricas em jogos de tela cheia</b>: em tela cheia de verdade o Windows não deixa nenhuma janela (como a pílula) ficar por cima do jogo. Agora, no card do overlay, tem a opção <b>"Ligar texto dentro do jogo"</b>: o CLEAN escreve uma linha com CPU, GPU, temperaturas, watts, RAM e FPS no OSD do RTSS (Afterburner), que é desenhado dentro do jogo e aparece em tela cheia. Precisa do Afterburner/RTSS aberto.' ] },
   { v:'1.1.124', date:'12/12/2026', items:[
