@@ -5145,7 +5145,7 @@ fn tray_hide(app: tauri::AppHandle) {
 
 #[tauri::command]
 fn tray_quit(app: tauri::AppHandle) {
-    pm_kill();
+    app_shutdown_cleanup();
     app.exit(0);
 }
 
@@ -5343,6 +5343,16 @@ fn pm_col(cols: &[&str], names: &[&str]) -> Option<usize> {
     })
 }
 
+/// Ao sair do app: encerra o PresentMon e o leitor de sensores e tira o texto do CLEAN do OSD do RTSS.
+fn app_shutdown_cleanup() {
+    pm_kill();
+    OSD_ENABLED.store(false, std::sync::atomic::Ordering::Relaxed);
+    #[cfg(target_os = "windows")]
+    {
+        rtss_osd_write(None);
+    }
+}
+
 /// Encerra o PresentMon e zera as contagens de quadros.
 fn pm_kill() {
     sens_kill();
@@ -5410,7 +5420,7 @@ async fn relaunch_as_admin(app: tauri::AppHandle) -> Result<bool, String> {
         .await
         .map_err(|e| format!("Falha interna: {e}"))?;
         if ok {
-            pm_kill();
+            app_shutdown_cleanup();
             app.exit(0);
             Ok(true)
         } else {
@@ -5796,6 +5806,218 @@ fn rtss_entries() -> Vec<RtssEntry> {
 fn rtss_fps(fg: u32) -> Option<(f64, String)> {
     let entries = rtss_entries();
     rtss_pick(&entries, fg).map(|(f, avg, n, _pid)| (if avg > 0.0 { avg } else { f }, n))
+}
+
+// ---------- texto dentro do jogo pelo OSD do RTSS (funciona em tela cheia) ----------
+//
+// Uma janela comum não aparece por cima de um jogo em tela cheia exclusiva. O RTSS (usado pelo MSI Afterburner)
+// desenha dentro do jogo e oferece "slots" de OSD na memória compartilhada para outros programas escreverem
+// texto (é o que HWiNFO e CapFrameX fazem). O CLEAN escreve a linha de métricas num desses slots.
+// Layout (RTSSSharedMemory.h): cabeçalho com dwOSDEntrySize (20), dwOSDArrOffset (24), dwOSDArrSize (28),
+// dwOSDFrame (32), dwBusy (36, v2.14+). Cada slot: szOSD[256], szOSDOwner[256], szOSDEx[4096] (v2.7+).
+
+const RTSS_OSD_OWNER: &[u8] = b"CLEAN";
+static OSD_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static OSD_THREAD_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static OSD_LAST_OK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Escreve (Some) ou limpa (None) o texto do CLEAN num slot de OSD do RTSS.
+/// `base` aponta para o início da memória compartilhada do RTSS (ou de uma cópia dela, nos testes).
+/// Devolve true se o texto foi gravado ou limpo.
+///
+/// # Safety
+/// `base` precisa apontar para uma região legível e gravável com o tamanho indicado no cabeçalho.
+unsafe fn rtss_osd_apply(base: *mut u8, text: Option<&str>) -> bool {
+    let rd = |off: usize| -> u32 { std::ptr::read_unaligned(base.add(off) as *const u32) };
+    if rd(0) != 0x5254_5353 || rd(4) < 0x0002_0000 {
+        return false;
+    }
+    let version = rd(4);
+    let osd_entry = rd(20) as usize;
+    let osd_off = rd(24) as usize;
+    let osd_n = rd(28) as usize;
+    if osd_entry < 512 || osd_n < 2 || osd_n > 64 || osd_off > 1_000_000 {
+        return false;
+    }
+    let has_ex = version >= 0x0002_0007 && osd_entry >= 512 + 4096;
+    let busy = if version >= 0x0002_000E { Some(base.add(36) as *mut i32) } else { None };
+    if let Some(b) = busy {
+        std::ptr::write_volatile(b, std::ptr::read_volatile(b) | 1);
+    }
+    let mut done = false;
+    // passada 0: procura o slot que já é nosso; passada 1 (só para escrever): pega um slot livre. O slot 0 é do RTSS.
+    let passes = if text.is_some() { 2 } else { 1 };
+    'outer: for pass in 0..passes {
+        for i in 1..osd_n {
+            let e = base.add(osd_off + i * osd_entry);
+            let owner = e.add(256);
+            if pass == 1 && *owner == 0 {
+                for (k, b) in RTSS_OSD_OWNER.iter().enumerate() {
+                    *owner.add(k) = *b;
+                }
+                *owner.add(RTSS_OSD_OWNER.len()) = 0;
+            }
+            let mine = RTSS_OSD_OWNER.iter().enumerate().all(|(k, b)| *owner.add(k) == *b) && *owner.add(RTSS_OSD_OWNER.len()) == 0;
+            if !mine {
+                continue;
+            }
+            // v2.7+ usa o campo estendido (4096); antes, o de 256
+            let (dst, cap) = if has_ex { (e.add(512), 4096usize) } else { (e, 256usize) };
+            match text {
+                Some(t) => {
+                    // o RTSS lê texto ANSI (1 byte por caractere): ASCII fica igual, "°" vira o byte 0xB0 e o resto vira "?"
+                    let bytes: Vec<u8> = t
+                        .chars()
+                        .map(|c| if (c as u32) < 0x80 { c as u8 } else if c == '\u{b0}' { 0xB0 } else { b'?' })
+                        .collect();
+                    let n = bytes.len().min(cap - 1);
+                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), dst, n);
+                    *dst.add(n) = 0;
+                    if has_ex {
+                        *e = 0; // o campo curto fica vazio para não duplicar
+                    }
+                }
+                None => {
+                    *dst = 0;
+                    *e = 0;
+                    *owner = 0; // libera o slot
+                }
+            }
+            let frame = base.add(32) as *mut u32;
+            std::ptr::write_volatile(frame, std::ptr::read_volatile(frame).wrapping_add(1));
+            done = true;
+            break 'outer;
+        }
+    }
+    if let Some(b) = busy {
+        std::ptr::write_volatile(b, std::ptr::read_volatile(b) & !1);
+    }
+    // limpar quando não há nada para limpar também conta como sucesso
+    done || text.is_none()
+}
+
+#[cfg(target_os = "windows")]
+fn rtss_osd_write(text: Option<&str>) -> bool {
+    extern "system" {
+        fn OpenFileMappingA(access: u32, inherit: i32, name: *const u8) -> isize;
+        fn MapViewOfFile(h: isize, access: u32, hi: u32, lo: u32, bytes: usize) -> *mut u8;
+        fn UnmapViewOfFile(p: *const u8) -> i32;
+        fn CloseHandle(h: isize) -> i32;
+    }
+    unsafe {
+        // FILE_MAP_ALL_ACCESS = 0x000F001F
+        let h = OpenFileMappingA(0x000F_001F, 0, b"RTSSSharedMemoryV2\0".as_ptr());
+        if h == 0 {
+            return false;
+        }
+        let base = MapViewOfFile(h, 0x000F_001F, 0, 0, 0);
+        if base.is_null() {
+            CloseHandle(h);
+            return false;
+        }
+        let ok = rtss_osd_apply(base, text);
+        UnmapViewOfFile(base);
+        CloseHandle(h);
+        ok
+    }
+}
+
+/// Monta a linha de métricas (uma só, em texto simples) a partir dos dados do Afterburner, do RTSS e da RAM.
+fn osd_build_text(ab: Option<&serde_json::Value>, fps: Option<f64>, ram_gb: f64) -> String {
+    let num = |k: &str| -> Option<f64> { ab.and_then(|v| v.get(k)).and_then(|v| v.as_f64()) };
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(u) = num("cpu_usage") {
+        let mut t = format!("CPU {:.0}%", u);
+        if let Some(c) = num("cpu_temp") {
+            t.push_str(&format!(" {:.0}\u{b0}", c));
+        }
+        if let Some(w) = num("cpu_power") {
+            t.push_str(&format!(" {:.0}W", w));
+        }
+        parts.push(t);
+    }
+    if let Some(u) = num("gpu_usage") {
+        let mut t = format!("GPU {:.0}%", u);
+        if let Some(c) = num("gpu_temp") {
+            t.push_str(&format!(" {:.0}\u{b0}", c));
+        }
+        if let Some(w) = num("gpu_power") {
+            t.push_str(&format!(" {:.0}W", w));
+        }
+        parts.push(t);
+    }
+    if ram_gb > 0.0 {
+        parts.push(format!("RAM {:.1}GB", ram_gb).replace('.', ","));
+    }
+    if let Some(f) = fps {
+        parts.push(format!("FPS {:.0}", f));
+    }
+    parts.join("   |   ")
+}
+
+#[cfg(target_os = "windows")]
+fn osd_thread_start() {
+    use std::sync::atomic::Ordering;
+    if OSD_THREAD_STARTED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let mut sys = sysinfo::System::new();
+        let mut was_on = false;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            if !OSD_ENABLED.load(Ordering::Relaxed) {
+                if was_on {
+                    rtss_osd_write(None);
+                    was_on = false;
+                }
+                continue;
+            }
+            sys.refresh_memory();
+            let ram_gb = sys.used_memory() as f64 / (1024.0 * 1024.0 * 1024.0);
+            let fg = pm_foreground_pid();
+            let ab = mahm_sample();
+            let fps = rtss_fps(fg).map(|(f, _)| f);
+            let text = osd_build_text(ab.as_ref(), fps, ram_gb);
+            let ok = !text.is_empty() && rtss_osd_write(Some(&text));
+            OSD_LAST_OK.store(ok, Ordering::Relaxed);
+            was_on = ok || was_on;
+        }
+    });
+}
+
+/// Liga/desliga o texto dentro do jogo (via RTSS). Devolve se o RTSS aceitou o texto agora.
+#[tauri::command]
+async fn hud_osd_enable(on: bool) -> Result<bool, String> {
+    use std::sync::atomic::Ordering;
+    OSD_ENABLED.store(on, Ordering::Relaxed);
+    tokio::task::spawn_blocking(move || -> bool {
+        #[cfg(target_os = "windows")]
+        {
+            osd_thread_start();
+            if !on {
+                rtss_osd_write(None);
+                return true;
+            }
+            // espera o primeiro ciclo da thread para saber se o RTSS está aberto (o card avisa se não estiver)
+            std::thread::sleep(std::time::Duration::from_millis(900));
+            OSD_LAST_OK.load(Ordering::Relaxed)
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = on;
+            false
+        }
+    })
+    .await
+    .map_err(|e| format!("Falha interna: {e}"))
+}
+
+/// O texto dentro do jogo está ligado e sendo aceito pelo RTSS?
+#[tauri::command]
+fn hud_osd_status() -> serde_json::Value {
+    use std::sync::atomic::Ordering;
+    serde_json::json!({ "enabled": OSD_ENABLED.load(Ordering::Relaxed), "ok": OSD_LAST_OK.load(Ordering::Relaxed) })
 }
 
 /// Sensores do MSI Afterburner (memória compartilhada "MAHMSharedMemory"): os mesmos números que o
@@ -9009,7 +9231,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_compare, hud_fps_debug, hud_sensors_start, hud_sensors, hud_sensors_info, hud_afterburner, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_compare, hud_fps_debug, hud_sensors_start, hud_sensors, hud_sensors_info, hud_afterburner, hud_osd_enable, hud_osd_status, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));
@@ -9171,7 +9393,7 @@ fn main() {
                             }
                         } else {
                             // o popup da bandeja é uma janela escondida: sem isso o app não encerraria ao fechar
-                            pm_kill();
+                            app_shutdown_cleanup();
                             app_handle.exit(0);
                         }
                     }
