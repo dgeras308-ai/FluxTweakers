@@ -13157,7 +13157,7 @@ document.addEventListener('mousemove', (e)=>{
     L.push('GPU W    Afterburner ' + f(g(ab,'gpu_power')) + '  |  Sensores ' + f(g(sens,'gpu_power')) + '  |  nvidia-smi ' + f(g(smi,'power_w')));
     L.push('RAM GB   Windows ' + f(g(sys,'ram_used_gb')));
     const r = fps && fps.rtss, p = fps && fps.presentmon;
-    L.push('FPS      RTSS ' + (r ? f(r.fps) + ' (' + r.app + ')' : '–') + '  |  média do RTSS ' + (r ? f(r.avg) : '–') + '  |  PresentMon ' + (p ? f(p.fps) + ' (' + p.app + ')' : '–'));
+    L.push('FPS      RTSS ' + (r ? f(r.fps) + ' (' + r.app + ')' : '–') + '  |  média do RTSS (a que o overlay mostra) ' + (r ? f(r.avg) : '–') + '  |  PresentMon ' + (p ? f(p.fps) + ' (' + p.app + ')' : '–'));
     L.push('RTSS entradas: ' + (fps && fps.rtss_entries && fps.rtss_entries.length ? fps.rtss_entries.join(' ; ') : 'nenhuma') + '  |  janela em foco (pid): ' + (fps ? fps.foreground_pid : '–'));
     L.push('PresentMon: ' + (dbg ? String(dbg).split(' || ')[0] : '–'));
     L.push('Sensores embutidos: ' + (sinfo || '–'));
@@ -13181,6 +13181,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.123', date:'12/12/2026', items:[
+    '<b>FPS idêntico ao do Afterburner</b>: o overlay agora mostra a média de FPS do próprio RTSS, que é o número que o Afterburner exibe no jogo, sem suavizar de novo. Antes ele usava a contagem de quadros de 1 segundo, que oscilava e dava uns pontos de diferença.' ] },
   { v:'1.1.122', date:'11/12/2026', items:[
     '<b>Leitor de sensores mais robusto</b>: ele agora acompanha o CLEAN pelo número do processo (além da entrada padrão), sobe de novo sozinho se parar de mandar dados, e o painel de comparação do overlay mostra a situação dele e o motivo se falhar.' ] },
   { v:'1.1.121', date:'11/12/2026', items:[

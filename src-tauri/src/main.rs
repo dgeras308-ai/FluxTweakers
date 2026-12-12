@@ -5789,11 +5789,13 @@ fn rtss_entries() -> Vec<RtssEntry> {
     }
 }
 
-/// FPS do RTSS (jogo em primeiro plano ou o que mais desenha): fórmula oficial do RTSS, 1000*frames/(t1-t0).
+/// FPS do RTSS (jogo em primeiro plano ou o que mais desenha). Usa a média do próprio RTSS
+/// (dwStatFrameTimeBufFramerate), que é o número que o Afterburner mostra no jogo; se a versão do RTSS
+/// não tiver esse campo, usa a fórmula 1000*frames/(t1-t0).
 #[cfg(target_os = "windows")]
 fn rtss_fps(fg: u32) -> Option<(f64, String)> {
     let entries = rtss_entries();
-    rtss_pick(&entries, fg).map(|(f, _avg, n, _pid)| (f, n))
+    rtss_pick(&entries, fg).map(|(f, avg, n, _pid)| (if avg > 0.0 { avg } else { f }, n))
 }
 
 /// Sensores do MSI Afterburner (memória compartilhada "MAHMSharedMemory"): os mesmos números que o

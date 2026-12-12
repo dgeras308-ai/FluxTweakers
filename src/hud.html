@@ -110,7 +110,8 @@
         var now = Date.now();
         if(r && r.fps != null){
           fpsLastGood = now;
-          fpsSmooth = fpsSmooth == null ? r.fps : fpsSmooth * 0.5 + r.fps * 0.5;
+          // o RTSS já entrega o FPS médio dele: mostra exatamente esse valor, sem suavizar de novo
+          fpsSmooth = (r.src === 'RTSS' || fpsSmooth == null) ? r.fps : fpsSmooth * 0.5 + r.fps * 0.5;
           try{ if(r.app) localStorage.setItem('fx_hud_fps_app', r.app + (r.src ? ' (' + r.src + ')' : '')); }catch(e){}
         } else if(now - fpsLastGood > 4000){
           fpsSmooth = null;
