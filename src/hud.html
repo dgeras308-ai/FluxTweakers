@@ -61,12 +61,38 @@
     function has(k){ return sens && sens[k] != null; }
     function statsTick(){
       inv('get_system_stats',{includeGpu:true}).then(function(s){
-        $('cpuV').innerHTML = pct(hasAb('cpu_usage') ? ab.cpu_usage : (has('cpu_load') ? sens.cpu_load : (cpuUtil != null ? cpuUtil : s.cpu_percent)));
+        var cv, cs, g, gs;
+        if(hasAb('cpu_usage')){ cv = ab.cpu_usage; cs = 'Afterburner'; }
+        else if(has('cpu_load')){ cv = sens.cpu_load; cs = 'Sensores'; }
+        else if(cpuUtil != null){ cv = cpuUtil; cs = 'Windows (utility)'; }
+        else { cv = s.cpu_percent; cs = 'Windows'; }
+        // GPU: Afterburner primeiro (referência); sem ele, contador do Windows igual ao do Gerenciador de Tarefas
+        if(hasAb('gpu_usage')){ g = ab.gpu_usage; gs = 'Afterburner'; }
+        else if(s.gpu_percent != null){ g = s.gpu_percent; gs = 'Windows (3D)'; }
+        else if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores'; }
+        else { g = gpuUtilFromSmi; gs = 'nvidia-smi'; }
+        $('cpuV').innerHTML = pct(cv);
         $('ramV').innerHTML = (s.ram_used_gb != null ? s.ram_used_gb.toFixed(1).replace('.',',') : '–') + '<span class="u">GB</span>';
-        // uso da GPU igual ao do Gerenciador de Tarefas (contador de engines do Windows); sensores só como reserva
-        var g = hasAb('gpu_usage') ? ab.gpu_usage : (s.gpu_percent != null ? s.gpu_percent : (has('gpu_load') ? sens.gpu_load : gpuUtilFromSmi));
         $('gpuV').innerHTML = g != null ? pct(g) : '–';
+        try{ localStorage.setItem('fx_hud_shown', JSON.stringify({ cpu: cv, cpuSrc: cs, gpu: g, gpuSrc: gs, t: Date.now() })); }catch(e){}
       }).catch(function(){});
+    }
+    // Afterburner: lido várias vezes por segundo e aplicado na hora, para a pílula acompanhar o overlay dele sem atraso
+    function applyAb(){
+      if(!ab) return;
+      if(hasAb('cpu_usage')) $('cpuV').innerHTML = pct(ab.cpu_usage);
+      if(hasAb('gpu_usage')) $('gpuV').innerHTML = pct(ab.gpu_usage);
+      if(hasAb('cpu_temp')) setTemp($('cpuT'), ab.cpu_temp);
+      if(hasAb('cpu_power')){ var cw = $('cpuW'); cw.hidden = false; cw.innerHTML = Math.round(ab.cpu_power) + '<span class="u">W</span>'; }
+      if(hasAb('gpu_temp')) setTemp($('gpuT'), ab.gpu_temp);
+      if(hasAb('gpu_power')){ var gw2 = $('gpuW'); gw2.hidden = false; gw2.innerHTML = Math.round(ab.gpu_power) + '<span class="u">W</span>'; }
+    }
+    function abPoll(){
+      inv('hud_afterburner').then(function(r){
+        ab = r || null;
+        try{ if(ab) localStorage.setItem('fx_hud_ab','1'); else localStorage.removeItem('fx_hud_ab'); }catch(e){}
+        applyAb();
+      }).catch(function(){ ab = null; });
     }
     // uso da CPU igual ao do Gerenciador de Tarefas (Processor Utility)
     var liveOk = false, liveBusy = false;
@@ -120,6 +146,7 @@
         // leituras que falham por instantes não derrubam o número: ele só vira "–" depois de 4 s sem quadros
         var v = fpsSmooth == null ? null : Math.round(fpsSmooth);
         if(v !== fpsShown){ fpsShown = v; $('fpsV').textContent = v == null ? '–' : v; }
+        try{ localStorage.setItem('fx_hud_shown_fps', JSON.stringify({ fps: v, src: (r && r.src) ? r.src : (r ? 'PresentMon' : '-'), app: r && r.app ? r.app : '', t: Date.now() })); }catch(e){}
       }).catch(function(){});
     }
     var smiBusy = false;
@@ -149,13 +176,11 @@
         // sem dados por ~6 s: tenta subir o leitor de novo (se já estiver rodando, o comando só confirma)
         if(sensNull >= 6 && sensNull % 6 === 0){ inv('hud_sensors_start').catch(function(){}); }
       }).catch(function(){ sens = null; });
-      inv('hud_afterburner').then(function(r){
-        ab = r || null;
-        try{ if(ab) localStorage.setItem('fx_hud_ab','1'); else localStorage.removeItem('fx_hud_ab'); }catch(e){}
-      }).catch(function(){ ab = null; });
     }
     sensPoll();
     statsTick(); cpuTick(); sensTick(); gpuTick(); fpsStart();
+    abPoll();
+    setInterval(abPoll, 400);
     setInterval(sensPoll, 1000);
     setInterval(function(){ if(!sensStarted) sensPoll(); }, 15000);
     setInterval(statsTick, 1000);

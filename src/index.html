@@ -13161,6 +13161,11 @@ document.addEventListener('mousemove', (e)=>{
     L.push('RTSS entradas: ' + (fps && fps.rtss_entries && fps.rtss_entries.length ? fps.rtss_entries.join(' ; ') : 'nenhuma') + '  |  janela em foco (pid): ' + (fps ? fps.foreground_pid : '–'));
     L.push('PresentMon: ' + (dbg ? String(dbg).split(' || ')[0] : '–'));
     L.push('Sensores embutidos: ' + (sinfo || '–'));
+    try{
+      const sh = JSON.parse(localStorage.getItem('fx_hud_shown') || 'null');
+      const sf = JSON.parse(localStorage.getItem('fx_hud_shown_fps') || 'null');
+      if(sh){ L.push(''); L.push('A pílula mostra agora:  CPU ' + f(sh.cpu) + '% (fonte: ' + sh.cpuSrc + ')  |  GPU ' + f(sh.gpu) + '% (fonte: ' + sh.gpuSrc + ')  |  FPS ' + (sf && sf.fps != null ? sf.fps + ' (fonte: ' + sf.src + ')' : '–')); }
+    }catch(x){}
     out.textContent = L.join('\n');
   }
   document.addEventListener('toggle', (e)=>{
@@ -13181,6 +13186,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.124', date:'12/12/2026', items:[
+    '<b>Pílula sem atraso em relação ao Afterburner</b>: o overlay agora lê os sensores do Afterburner 2,5 vezes por segundo e aplica os valores na hora (antes podia ficar até uns 2 segundos atrás do overlay dele). O painel de comparação também mostra de qual fonte vem cada número que a pílula está exibindo.' ] },
   { v:'1.1.123', date:'12/12/2026', items:[
     '<b>FPS idêntico ao do Afterburner</b>: o overlay agora mostra a média de FPS do próprio RTSS, que é o número que o Afterburner exibe no jogo, sem suavizar de novo. Antes ele usava a contagem de quadros de 1 segundo, que oscilava e dava uns pontos de diferença.' ] },
   { v:'1.1.122', date:'11/12/2026', items:[
