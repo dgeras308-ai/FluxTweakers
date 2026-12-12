@@ -139,10 +139,15 @@
         } else { setTemp($('gpuT'), null); $('gpuW').hidden = true; }
       }).catch(function(){}).then(function(){ smiBusy = false; });
     }
-    var sensStarted = false;
+    var sensStarted = false, sensNull = 0;
     function sensPoll(){
       if(!sensStarted){ inv('hud_sensors_start').then(function(){ sensStarted = true; }).catch(function(){}); }
-      inv('hud_sensors').then(function(r){ sens = r || null; }).catch(function(){ sens = null; });
+      inv('hud_sensors').then(function(r){
+        sens = r || null;
+        sensNull = sens ? 0 : sensNull + 1;
+        // sem dados por ~6 s: tenta subir o leitor de novo (se já estiver rodando, o comando só confirma)
+        if(sensNull >= 6 && sensNull % 6 === 0){ inv('hud_sensors_start').catch(function(){}); }
+      }).catch(function(){ sens = null; });
       inv('hud_afterburner').then(function(r){
         ab = r || null;
         try{ if(ab) localStorage.setItem('fx_hud_ab','1'); else localStorage.removeItem('fx_hud_ab'); }catch(e){}

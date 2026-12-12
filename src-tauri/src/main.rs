@@ -5899,6 +5899,15 @@ fn hud_afterburner() -> serde_json::Value {
 
 static SENS_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
 static SENS_LAST: Mutex<Option<(std::time::Instant, serde_json::Value)>> = Mutex::new(None);
+/// Situação do leitor de sensores (para o painel de diagnóstico do overlay).
+static SENS_STATUS: Mutex<String> = Mutex::new(String::new());
+static SENS_ERR: Mutex<String> = Mutex::new(String::new());
+
+fn sens_set_status(t: &str) {
+    if let Ok(mut s) = SENS_STATUS.lock() {
+        *s = t.to_string();
+    }
+}
 
 fn sens_kill() {
     if let Ok(mut g) = SENS_CHILD.lock() {
@@ -5986,15 +5995,51 @@ fn sens_start(app: &tauri::AppHandle) -> Result<bool, String> {
         .find(|p| p.exists())
         .ok_or_else(|| "Leitor de sensores não encontrado nesta versão".to_string())?;
     // roda de uma cópia em %LOCALAPPDATA%: assim a pasta de instalação nunca fica travada na atualização
-    let exe = sens_prepare_dir(&exe).unwrap_or(exe);
+    let exe = match sens_prepare_dir(&exe) {
+        Ok(p) => p,
+        Err(e) => {
+            sens_set_status(&format!("cópia para %LOCALAPPDATA% falhou ({e}); rodando da pasta de instalação"));
+            exe
+        }
+    };
+    if let Ok(mut e) = SENS_ERR.lock() {
+        e.clear();
+    }
     let mut cmd = Command::new(&exe);
     if let Some(dir) = exe.parent() {
         cmd.current_dir(dir);
     }
-    // stdin fica aberto (e preso ao Child): quando o app morre, o Windows fecha o cano e o leitor sai sozinho
-    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // o leitor recebe o PID do CLEAN e sai sozinho se ele fechar; o stdin também fica aberto (preso ao Child)
+    cmd.arg(std::process::id().to_string());
+    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.creation_flags(CREATE_NO_WINDOW);
-    let mut child = cmd.spawn().map_err(|e| format!("Não consegui iniciar o leitor de sensores: {e}"))?;
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            let m = format!("Não consegui iniciar o leitor de sensores: {e}");
+            sens_set_status(&m);
+            return Err(m);
+        }
+    };
+    if let Some(err_pipe) = child.stderr.take() {
+        std::thread::spawn(move || {
+            let mut r = BufReader::new(err_pipe);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match r.read_line(&mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {}
+                }
+                if let Ok(mut e) = SENS_ERR.lock() {
+                    if e.len() < 500 {
+                        e.push_str(line.trim_end());
+                        e.push(' ');
+                    }
+                }
+            }
+        });
+    }
     if let Some(out) = child.stdout.take() {
         std::thread::spawn(move || {
             let mut r = BufReader::new(out);
@@ -6013,6 +6058,16 @@ fn sens_start(app: &tauri::AppHandle) -> Result<bool, String> {
             }
         });
     }
+    // espera um instante: se o leitor já morreu, devolve o motivo em vez de fingir que está rodando
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    if let Ok(Some(status)) = child.try_wait() {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let err = SENS_ERR.lock().map(|e| e.trim().to_string()).unwrap_or_default();
+        let m = format!("O leitor de sensores fechou logo ao abrir (código {}){}", status.code().map(|c| c.to_string()).unwrap_or_else(|| "?".to_string()), if err.is_empty() { String::new() } else { format!(": {err}") });
+        sens_set_status(&m);
+        return Err(m);
+    }
+    sens_set_status(&format!("rodando ({})", exe.display()));
     *SENS_CHILD.lock().unwrap() = Some(child);
     Ok(true)
 }
@@ -6033,6 +6088,20 @@ async fn hud_sensors_start(app: tauri::AppHandle) -> Result<bool, String> {
     })
     .await
     .map_err(|e| format!("Falha interna: {e}"))?
+}
+
+/// Texto curto sobre o leitor de sensores: se está rodando, de onde, há quanto tempo mandou dados e erros.
+#[tauri::command]
+fn hud_sensors_info() -> String {
+    let st = SENS_STATUS.lock().map(|s| s.clone()).unwrap_or_default();
+    let age = SENS_LAST
+        .lock()
+        .ok()
+        .and_then(|l| l.as_ref().map(|(t, _)| t.elapsed().as_millis() as i64))
+        .map(|ms| format!("último dado há {} ms", ms))
+        .unwrap_or_else(|| "nenhum dado recebido".to_string());
+    let err = SENS_ERR.lock().map(|e| e.trim().to_string()).unwrap_or_default();
+    format!("{} | {}{}", if st.is_empty() { "ainda não iniciado" } else { st.as_str() }, age, if err.is_empty() { String::new() } else { format!(" | erro: {err}") })
 }
 
 /// Última leitura dos sensores (null se o leitor não estiver rodando ou travou).
@@ -8938,7 +9007,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_compare, hud_fps_debug, hud_sensors_start, hud_sensors, hud_afterburner, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_compare, hud_fps_debug, hud_sensors_start, hud_sensors, hud_sensors_info, hud_afterburner, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));

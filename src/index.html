@@ -13141,9 +13141,9 @@ document.addEventListener('mousemove', (e)=>{
   async function tick(){
     const out = document.getElementById('hudCmpOut'); if(!out || !T()) return;
     const inv = (c,a)=> T().invoke(c,a).catch(()=>null);
-    const [ab,sens,sys,fps,cpu,smi,dbg] = await Promise.all([
+    const [ab,sens,sys,fps,cpu,smi,dbg,sinfo] = await Promise.all([
       inv('hud_afterburner'), inv('hud_sensors'), inv('get_system_stats',{includeGpu:true}),
-      inv('hud_fps_compare'), inv('hud_cpu_sample'), inv('gpu_telemetry'), inv('hud_fps_debug')
+      inv('hud_fps_compare'), inv('hud_cpu_sample'), inv('gpu_telemetry'), inv('hud_fps_debug'), inv('hud_sensors_info')
     ]);
     const g = (o,k)=> o ? o[k] : null;
     const L = [];
@@ -13160,6 +13160,7 @@ document.addEventListener('mousemove', (e)=>{
     L.push('FPS      RTSS ' + (r ? f(r.fps) + ' (' + r.app + ')' : '–') + '  |  média do RTSS ' + (r ? f(r.avg) : '–') + '  |  PresentMon ' + (p ? f(p.fps) + ' (' + p.app + ')' : '–'));
     L.push('RTSS entradas: ' + (fps && fps.rtss_entries && fps.rtss_entries.length ? fps.rtss_entries.join(' ; ') : 'nenhuma') + '  |  janela em foco (pid): ' + (fps ? fps.foreground_pid : '–'));
     L.push('PresentMon: ' + (dbg ? String(dbg).split(' || ')[0] : '–'));
+    L.push('Sensores embutidos: ' + (sinfo || '–'));
     out.textContent = L.join('\n');
   }
   document.addEventListener('toggle', (e)=>{
@@ -13180,6 +13181,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.122', date:'11/12/2026', items:[
+    '<b>Leitor de sensores mais robusto</b>: ele agora acompanha o CLEAN pelo número do processo (além da entrada padrão), sobe de novo sozinho se parar de mandar dados, e o painel de comparação do overlay mostra a situação dele e o motivo se falhar.' ] },
   { v:'1.1.121', date:'11/12/2026', items:[
     '<b>FPS vindo do RTSS corrigido</b>: o CLEAN descartava o FPS do RTSS por um teste de "entrada ativa" que dependia do relógio do Windows. Agora ele só confere se os valores do RTSS continuam mudando e usa a fórmula oficial do RTSS, então o FPS bate com o do Afterburner.' ] },
   { v:'1.1.120', date:'11/12/2026', items:[

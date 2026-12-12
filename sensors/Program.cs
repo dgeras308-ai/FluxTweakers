@@ -33,14 +33,35 @@ namespace ClearSensors
             return null;
         }
 
-        private static int Main()
+        private static int Main(string[] args)
         {
-            // O CLEAN mantém a entrada padrão aberta. Quando o app fecha (ou é encerrado, ou o instalador
-            // o derruba), ela fecha junto: este leitor percebe na hora e sai, sem ficar preso na memória
-            // nem travar a atualização do arquivo.
+            // O leitor se encerra sozinho quando o CLEAN fecha, para não ficar preso na memória nem travar
+            // a atualização de arquivos. Dois vigias: (1) o PID do CLEAN, recebido como argumento; (2) a
+            // entrada padrão, que o CLEAN mantém aberta. Se a entrada já nascer fechada, ela é ignorada.
+            int parentPid = 0;
+            if (args != null && args.Length > 0) int.TryParse(args[0], out parentPid);
+
+            if (parentPid > 0)
+            {
+                Thread pw = new Thread(() =>
+                {
+                    while (true)
+                    {
+                        try { System.Diagnostics.Process.GetProcessById(parentPid); }
+                        catch (ArgumentException) { Environment.Exit(0); }
+                        catch (Exception) { }
+                        Thread.Sleep(1000);
+                    }
+                });
+                pw.IsBackground = true;
+                pw.Start();
+            }
+
             Thread watcher = new Thread(() =>
             {
+                DateTime t0 = DateTime.UtcNow;
                 try { while (Console.In.Read() != -1) { } } catch (Exception) { }
+                if ((DateTime.UtcNow - t0).TotalSeconds < 3) return; // entrada nasceu fechada: não é sinal de nada
                 Environment.Exit(0);
             });
             watcher.IsBackground = true;
