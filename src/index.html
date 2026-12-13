@@ -5981,26 +5981,15 @@ fpsPanel.innerHTML = `
       <div class="pf-card-head">
         <div>
           <p class="pf-card-title">Overlay no jogo</p>
-          <p class="pf-card-note">Pílula preta e minimalista sobre o jogo com CPU, GPU, RAM e FPS reais (temperatura e watts quando o PC permite). Os cliques passam direto por ela. Funciona em jogos em janela ou tela cheia sem bordas. O FPS precisa do CLEAN aberto como administrador.</p>
+          <p class="pf-card-note">Pílula preta e minimalista sobre o jogo com CPU, GPU, RAM e FPS (temperatura e watts quando o PC permite), medidos pelo próprio CLEAN. Os cliques passam direto por ela. Funciona em jogos em janela ou em tela cheia sem bordas.</p>
         </div>
         <button type="button" class="pf-btn" id="hudBtn">Ligar overlay</button>
       </div>
       <p class="pf-card-note" id="hudNote" style="margin-top:10px" hidden></p>
-      <div class="hud-pos" id="hudSrc" style="margin-top:12px">
-        <button type="button" data-src="auto">Dados: copiar o Afterburner se estiver aberto</button>
-        <button type="button" data-src="own">Dados: só do CLEAN</button>
-      </div>
-      <p class="pf-card-note" id="hudSrcNote" style="margin-top:8px"></p>
       <p class="pf-card-note" id="fsNote" style="margin-top:12px;color:#f2a33a" hidden></p>
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--item-border)">
-        <p class="pf-card-title" style="font-size:13px">Em tela cheia (dentro do jogo)</p>
-        <p class="pf-card-note">Em <b>tela cheia de verdade</b> o Windows não deixa nenhuma janela ficar por cima do jogo, então a pílula some. Ligando isto, o CLEAN escreve uma linha com as métricas no OSD do RTSS (Afterburner), que desenha dentro do jogo e funciona em tela cheia. Precisa do Afterburner/RTSS aberto. Se o seu Afterburner já mostra os mesmos itens, desligue-os lá para não repetir.</p>
-        <button type="button" class="pf-btn" id="osdBtn" style="margin-top:8px">Ligar texto dentro do jogo</button>
-        <p class="pf-card-note" id="osdNote" style="margin-top:8px" hidden></p>
-      </div>
       <button type="button" class="pf-btn" id="pmInstallBtn" style="margin-top:10px" hidden>Instalar medidor de FPS</button>
       <details id="hudCmp" style="margin-top:14px">
-        <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)">Comparar as fontes dos números (diagnóstico)</summary>
+        <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)">Diagnóstico dos números (para suporte)</summary>
         <pre id="hudCmpOut" style="margin:10px 0 0;font-size:11.5px;line-height:1.7;white-space:pre-wrap;color:var(--text);font-family:Consolas,monospace">Carregando...</pre>
         <button type="button" class="pf-btn" id="hudCmpCopy" style="margin-top:10px">Copiar texto</button>
       </details>
@@ -13145,65 +13134,6 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
-// ---------- Overlay: texto dentro do jogo pelo OSD do RTSS (funciona em tela cheia) ----------
-(function(){
-  const T = ()=> window.__TAURI__ && window.__TAURI__.core;
-  const KEY = 'fx_hud_osd';
-  const get = ()=>{ try{ return localStorage.getItem(KEY) === '1'; }catch(e){ return false; } };
-  const set = (v)=>{ try{ localStorage.setItem(KEY, v ? '1' : '0'); }catch(e){} };
-  async function paint(){
-    const b = document.getElementById('osdBtn'), n = document.getElementById('osdNote');
-    if(!b) return;
-    const on = get();
-    b.textContent = on ? 'Desligar texto dentro do jogo' : 'Ligar texto dentro do jogo';
-    if(!n) return;
-    if(!on){ n.hidden = true; return; }
-    let st = null; try{ st = await T().invoke('hud_osd_status'); }catch(e){}
-    n.hidden = false;
-    if(st && st.ok){ n.style.color = ''; n.textContent = 'Funcionando: a linha de métricas está no OSD do RTSS, dentro do jogo.'; }
-    else { n.style.color = '#f2555f'; n.textContent = 'Ligado, mas o RTSS ainda não aceitou o texto. Abra o MSI Afterburner/RTSS (com o OSD ligado) e entre no jogo.'; }
-  }
-  document.addEventListener('click', async (e)=>{
-    if(!e.target || e.target.id !== 'osdBtn') return;
-    if(!T()){ if(typeof showToast==='function') showToast('Só funciona no app instalado.', 'error'); return; }
-    const next = !get();
-    e.target.disabled = true; e.target.textContent = 'Aguarde...';
-    try{ await T().invoke('hud_osd_enable', { on: next }); set(next); }
-    catch(err){ if(typeof showToast==='function') showToast(String(err), 'error'); }
-    e.target.disabled = false;
-    paint();
-  });
-  setInterval(paint, 3000);
-  // religa sozinho se estava ligado quando o app foi fechado
-  (async function(){
-    if(!T()) return;
-    await new Promise(r=>setTimeout(r, 4000));
-    if(get()){ try{ await T().invoke('hud_osd_enable', { on: true }); }catch(e){} }
-    paint();
-  })();
-})();
-
-// ---------- Overlay: de onde vêm os dados (copiar o Afterburner ou só do CLEAN) ----------
-(function(){
-  const KEY = 'fx_hud_src';
-  const get = ()=>{ try{ return localStorage.getItem(KEY) === 'own' ? 'own' : 'auto'; }catch(e){ return 'auto'; } };
-  function paint(){
-    const cur = get();
-    document.querySelectorAll('#hudSrc button').forEach(b=>b.classList.toggle('on', b.dataset.src === cur));
-    const n = document.getElementById('hudSrcNote'); if(!n) return;
-    n.textContent = cur === 'own'
-      ? 'Só CLEAN: CPU, GPU, temperaturas e FPS vêm apenas dos sensores do próprio CLEAN, sem ler o Afterburner. CPU e GPU podem diferir uns pontos do Afterburner quando a carga varia rápido, porque cada programa lê num instante diferente. O FPS de jogos em Vulkan (como o seu SA-MP) pode não aparecer, porque o medidor do CLEAN não enxerga esse jogo.'
-      : 'Automática: se o Afterburner estiver aberto, a pílula copia os números dele (por isso CPU, GPU e FPS ficam idênticos ao OSD dele). Se estiver fechado, usa os sensores do CLEAN.';
-  }
-  document.addEventListener('click', (e)=>{
-    const b = e.target && e.target.closest && e.target.closest('#hudSrc button');
-    if(!b) return;
-    try{ localStorage.setItem(KEY, b.dataset.src); }catch(x){}
-    paint();
-  });
-  setInterval(paint, 2000); paint();
-})();
-
 // ---------- Overlay: avisa quando o jogo está em tela cheia exclusiva (a pílula não consegue aparecer) ----------
 (function(){
   const T = ()=> window.__TAURI__ && window.__TAURI__.core;
@@ -13218,7 +13148,7 @@ document.addEventListener('mousemove', (e)=>{
   }, 2500);
 })();
 
-// ---------- Overlay: painel que compara, lado a lado, de onde vem cada número ----------
+// ---------- Overlay: diagnóstico dos números (só fontes do próprio CLEAN) ----------
 (function(){
   const T = ()=> window.__TAURI__ && window.__TAURI__.core;
   const f = (v)=> (v == null || isNaN(v)) ? '–' : String(Math.round(v*10)/10);
@@ -13226,31 +13156,25 @@ document.addEventListener('mousemove', (e)=>{
   async function tick(){
     const out = document.getElementById('hudCmpOut'); if(!out || !T()) return;
     const inv = (c,a)=> T().invoke(c,a).catch(()=>null);
-    const [ab,sens,sys,fps,cpu,smi,dbg,sinfo] = await Promise.all([
-      inv('hud_afterburner'), inv('hud_sensors'), inv('get_system_stats',{includeGpu:true}),
-      inv('hud_fps_compare'), inv('hud_cpu_sample'), inv('gpu_telemetry'), inv('hud_fps_debug'), inv('hud_sensors_info')
+    const [sens,sys,cpu,smi,dbg,sinfo] = await Promise.all([
+      inv('hud_sensors'), inv('get_system_stats',{includeGpu:true}), inv('hud_cpu_sample'),
+      inv('gpu_telemetry'), inv('hud_fps_debug'), inv('hud_sensors_info')
     ]);
     const g = (o,k)=> o ? o[k] : null;
     const L = [];
-    L.push('Afterburner aberto: ' + (ab ? 'sim' : 'não') + '   |   RTSS no jogo: ' + (fps && fps.rtss ? 'sim' : 'não') + '   |   Sensores embutidos: ' + (sens ? 'sim' : 'não'));
-    L.push('');
-    L.push('CPU %    Afterburner ' + f(g(ab,'cpu_usage')) + '  |  Sensores ' + f(g(sens,'cpu_load')) + '  |  Windows ' + f(g(sys,'cpu_percent')));
-    L.push('GPU %    Afterburner ' + f(g(ab,'gpu_usage')) + '  |  Windows(3D) ' + f(g(sys,'gpu_percent')) + '  |  Sensores ' + f(g(sens,'gpu_load')) + '  |  nvidia-smi ' + f(g(smi,'util')));
-    L.push('CPU °C   Afterburner ' + f(g(ab,'cpu_temp')) + '  |  Sensores ' + f(g(sens,'cpu_temp')) + '  |  Driver ' + f(g(cpu,'temp_c')));
-    L.push('GPU °C   Afterburner ' + f(g(ab,'gpu_temp')) + '  |  Sensores ' + f(g(sens,'gpu_temp')) + '  |  nvidia-smi ' + f(g(smi,'temp_c')));
-    L.push('CPU W    Afterburner ' + f(g(ab,'cpu_power')) + '  |  Sensores ' + f(g(sens,'cpu_power')) + '  |  Driver ' + f(g(cpu,'power_w')));
-    L.push('GPU W    Afterburner ' + f(g(ab,'gpu_power')) + '  |  Sensores ' + f(g(sens,'gpu_power')) + '  |  nvidia-smi ' + f(g(smi,'power_w')));
+    L.push('CPU %    Sensores ' + f(g(sens,'cpu_load')) + '  |  Windows ' + f(g(sys,'cpu_percent')));
+    L.push('GPU %    Windows(3D) ' + f(g(sys,'gpu_percent')) + '  |  Sensores ' + f(g(sens,'gpu_load')) + '  |  nvidia-smi ' + f(g(smi,'util')));
+    L.push('CPU °C   Sensores ' + f(g(sens,'cpu_temp')) + '  |  Driver ' + f(g(cpu,'temp_c')));
+    L.push('GPU °C   Sensores ' + f(g(sens,'gpu_temp')) + '  |  nvidia-smi ' + f(g(smi,'temp_c')));
+    L.push('CPU W    Sensores ' + f(g(sens,'cpu_power')) + '  |  Driver ' + f(g(cpu,'power_w')));
+    L.push('GPU W    Sensores ' + f(g(sens,'gpu_power')) + '  |  nvidia-smi ' + f(g(smi,'power_w')));
     L.push('RAM GB   Windows ' + f(g(sys,'ram_used_gb')));
-    const r = fps && fps.rtss, p = fps && fps.presentmon;
-    L.push('FPS      RTSS ' + (r ? f(r.fps) + ' (' + r.app + ')' : '–') + '  |  média do RTSS (a que o overlay mostra) ' + (r ? f(r.avg) : '–') + '  |  PresentMon ' + (p ? f(p.fps) + ' (' + p.app + ')' : '–'));
-    L.push('RTSS entradas: ' + (fps && fps.rtss_entries && fps.rtss_entries.length ? fps.rtss_entries.join(' ; ') : 'nenhuma') + '  |  janela em foco (pid): ' + (fps ? fps.foreground_pid : '–'));
-    L.push('PresentMon: ' + (dbg ? String(dbg).split(' || ')[0] : '–'));
+    L.push('FPS (PresentMon): ' + (dbg ? String(dbg).split(' || ')[0] : '–'));
     L.push('Sensores embutidos: ' + (sinfo || '–'));
-    try{
-      const sh = JSON.parse(localStorage.getItem('fx_hud_shown') || 'null');
-      const sf = JSON.parse(localStorage.getItem('fx_hud_shown_fps') || 'null');
-      if(sh){ L.push(''); L.push('A pílula mostra agora:  CPU ' + f(sh.cpu) + '% (fonte: ' + sh.cpuSrc + ')  |  GPU ' + f(sh.gpu) + '% (fonte: ' + sh.gpuSrc + ')  |  FPS ' + (sf && sf.fps != null ? sf.fps + ' (fonte: ' + sf.src + ')' : '–')); }
-    }catch(x){}
+    let shown = null; try{ shown = JSON.parse(localStorage.getItem('fx_hud_shown') || 'null'); }catch(x){}
+    let fv = ''; try{ fv = localStorage.getItem('fx_hud_fps_val') || ''; }catch(x){}
+    L.push('');
+    L.push('A pílula mostra agora: CPU ' + (shown ? f(shown.cpu) + ' (' + shown.cs + ')' : '–') + '  |  GPU ' + (shown ? f(shown.gpu) + ' (' + shown.gs + ')' : '–') + '  |  FPS ' + (fv || '–'));
     out.textContent = L.join('\n');
   }
   document.addEventListener('toggle', (e)=>{
@@ -13262,7 +13186,7 @@ document.addEventListener('mousemove', (e)=>{
   document.addEventListener('click', async (e)=>{
     if(e.target && e.target.id === 'hudCmpCopy'){
       const out = document.getElementById('hudCmpOut');
-      try{ await navigator.clipboard.writeText(out ? out.textContent : ''); if(typeof showToast==='function') showToast('Texto copiado. É só colar no chat.', 'success'); }
+      try{ await navigator.clipboard.writeText(out ? out.textContent : ''); if(typeof showToast==='function') showToast('Texto copiado.', 'success'); }
       catch(err){ if(typeof showToast==='function') showToast('Não consegui copiar. Tire um print do painel.', 'error'); }
     }
   });
@@ -13271,6 +13195,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.128', date:'13/12/2026', items:[
+    '<b>Overlay 100% do CLEAN</b>: acabou a escolha de fonte. A pílula usa só os sensores e o medidor do próprio CLEAN, sem ler o Afterburner nem o RTSS. É só ligar e pronto. O diagnóstico (opcional) agora também lista quais programas o medidor de FPS está enxergando.' ] },
   { v:'1.1.127', date:'12/12/2026', items:[
     '<b>Você escolhe de onde vêm os números da pílula</b>: no card do overlay, "Dados: copiar o Afterburner se estiver aberto" (CPU, GPU e FPS idênticos ao OSD dele) ou "Dados: só do CLEAN" (nunca lê o Afterburner nem o RTSS).' ] },
   { v:'1.1.126', date:'12/12/2026', items:[

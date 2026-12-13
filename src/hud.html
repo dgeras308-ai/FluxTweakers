@@ -58,9 +58,8 @@
     var sens = null; // leitura do LibreHardwareMonitor (null se indisponível)
     var ab = null;   // leitura do MSI Afterburner (null se ele não estiver aberto): é a referência, tem prioridade
     // modo da fonte dos dados: 'auto' copia o Afterburner quando ele está aberto; 'own' usa só os sensores do CLEAN
-    var ownMode = false;
-    function readMode(){ try{ ownMode = localStorage.getItem('fx_hud_src') === 'own'; }catch(e){} }
-    readMode(); setInterval(readMode, 1000);
+    // a pílula usa só os sensores e o medidor do próprio CLEAN (nunca lê o Afterburner nem o RTSS)
+    var ownMode = true;
     function hasAb(k){ return !ownMode && ab && ab[k] != null; }
     function has(k){ return sens && sens[k] != null; }
     function statsTick(){

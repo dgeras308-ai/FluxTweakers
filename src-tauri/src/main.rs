@@ -6361,6 +6361,34 @@ fn hud_sensors() -> serde_json::Value {
     serde_json::Value::Null
 }
 
+/// Programas que o PresentMon está vendo agora (quadros recentes), do que mais desenha para o que menos.
+fn pm_process_summary() -> String {
+    let now = std::time::Instant::now();
+    let mut v: Vec<(String, u32, f64, u128, usize)> = Vec::new();
+    if let Ok(g) = PM_FRAMES.lock() {
+        if let Some(map) = g.as_ref() {
+            for ((pid, _chain), (name, dq)) in map.iter() {
+                if let Some(last) = dq.back() {
+                    let age = now.saturating_duration_since(last.0).as_millis();
+                    if age > 6000 {
+                        continue;
+                    }
+                    v.push((name.clone(), *pid, pm_fps_of(dq, now).unwrap_or(0.0), age, dq.len()));
+                }
+            }
+        }
+    }
+    v.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
+    if v.is_empty() {
+        return "nenhum programa desenhando quadros".to_string();
+    }
+    v.iter()
+        .take(5)
+        .map(|(n, p, f, a, l)| format!("{} (pid {}) {:.0} fps, {} quadros, último há {} ms", n, p, f, l, a))
+        .collect::<Vec<_>>()
+        .join(" ; ")
+}
+
 /// Texto curto com o que o PresentMon está devolvendo (modo, cabeçalho, linhas de exemplo e contagens).
 #[tauri::command]
 fn hud_fps_debug() -> String {
@@ -6371,11 +6399,12 @@ fn hud_fps_debug() -> String {
     let na = PM_ROWS_NA.load(std::sync::atomic::Ordering::Relaxed);
     // "resumo || detalhe": o resumo é curto e aparece sempre; o detalhe só quando não há FPS
     format!(
-        "coluna {} · linhas do jogo {} · quadros gerados ignorados {} · sem valor {} || {}linhas do jogo: {} | gerados: {} | sem valor: {}",
+        "coluna {} · linhas {} · gerados ignorados {} · sem valor {} · programas vistos: {} || {}linhas do jogo: {} | gerados: {} | sem valor: {}",
         if col.is_empty() { "?" } else { col.as_str() },
         ok,
         gen_n,
         na,
+        pm_process_summary(),
         d,
         ok,
         gen_n,
@@ -6485,23 +6514,12 @@ fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
     fg_best.or(any_best)
 }
 
-/// FPS atual: do RTSS (MSI Afterburner) se ele estiver aberto, senão do PresentMon.
+/// FPS atual medido pelo PresentMon embutido.
 #[tauri::command]
 async fn hud_fps(own: Option<bool>) -> serde_json::Value {
+    // o FPS vem sempre do medidor do próprio CLEAN (PresentMon embutido); o parâmetro fica só por compatibilidade
+    let _ = own;
     let fg = pm_foreground_pid();
-    // modo "só CLEAN": não lê o RTSS, usa apenas o PresentMon do próprio app
-    #[cfg(target_os = "windows")]
-    {
-        if own != Some(true) {
-            if let Some((f, n)) = rtss_fps(fg) {
-                return serde_json::json!({ "fps": f.round(), "app": n, "src": "RTSS" });
-            }
-        }
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = own;
-    }
     match pm_best_fps(fg) {
         Some((f, n)) => serde_json::json!({ "fps": f.round(), "app": n }),
         None => serde_json::Value::Null,
