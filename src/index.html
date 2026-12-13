@@ -5986,6 +5986,11 @@ fpsPanel.innerHTML = `
         <button type="button" class="pf-btn" id="hudBtn">Ligar overlay</button>
       </div>
       <p class="pf-card-note" id="hudNote" style="margin-top:10px" hidden></p>
+      <div class="hud-pos" id="hudSrc" style="margin-top:12px">
+        <button type="button" data-src="auto">Dados: copiar o Afterburner se estiver aberto</button>
+        <button type="button" data-src="own">Dados: só do CLEAN</button>
+      </div>
+      <p class="pf-card-note" id="hudSrcNote" style="margin-top:8px"></p>
       <p class="pf-card-note" id="fsNote" style="margin-top:12px;color:#f2a33a" hidden></p>
       <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--item-border)">
         <p class="pf-card-title" style="font-size:13px">Em tela cheia (dentro do jogo)</p>
@@ -13178,6 +13183,27 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
+// ---------- Overlay: de onde vêm os dados (copiar o Afterburner ou só do CLEAN) ----------
+(function(){
+  const KEY = 'fx_hud_src';
+  const get = ()=>{ try{ return localStorage.getItem(KEY) === 'own' ? 'own' : 'auto'; }catch(e){ return 'auto'; } };
+  function paint(){
+    const cur = get();
+    document.querySelectorAll('#hudSrc button').forEach(b=>b.classList.toggle('on', b.dataset.src === cur));
+    const n = document.getElementById('hudSrcNote'); if(!n) return;
+    n.textContent = cur === 'own'
+      ? 'Só CLEAN: CPU, GPU, temperaturas e FPS vêm apenas dos sensores do próprio CLEAN, sem ler o Afterburner. CPU e GPU podem diferir uns pontos do Afterburner quando a carga varia rápido, porque cada programa lê num instante diferente. O FPS de jogos em Vulkan (como o seu SA-MP) pode não aparecer, porque o medidor do CLEAN não enxerga esse jogo.'
+      : 'Automática: se o Afterburner estiver aberto, a pílula copia os números dele (por isso CPU, GPU e FPS ficam idênticos ao OSD dele). Se estiver fechado, usa os sensores do CLEAN.';
+  }
+  document.addEventListener('click', (e)=>{
+    const b = e.target && e.target.closest && e.target.closest('#hudSrc button');
+    if(!b) return;
+    try{ localStorage.setItem(KEY, b.dataset.src); }catch(x){}
+    paint();
+  });
+  setInterval(paint, 2000); paint();
+})();
+
 // ---------- Overlay: avisa quando o jogo está em tela cheia exclusiva (a pílula não consegue aparecer) ----------
 (function(){
   const T = ()=> window.__TAURI__ && window.__TAURI__.core;
@@ -13245,6 +13271,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.127', date:'12/12/2026', items:[
+    '<b>Você escolhe de onde vêm os números da pílula</b>: no card do overlay, "Dados: copiar o Afterburner se estiver aberto" (CPU, GPU e FPS idênticos ao OSD dele) ou "Dados: só do CLEAN" (nunca lê o Afterburner nem o RTSS).' ] },
   { v:'1.1.126', date:'12/12/2026', items:[
     '<b>Aviso de tela cheia exclusiva</b>: o card do overlay agora avisa quando há um jogo em tela cheia exclusiva (modo em que o Windows não deixa nenhuma janela ficar por cima do jogo) e explica como deixar o jogo em janela sem bordas para a pílula aparecer, sem depender do Afterburner.' ] },
   { v:'1.1.125', date:'12/12/2026', items:[

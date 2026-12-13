@@ -6487,13 +6487,20 @@ fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
 
 /// FPS atual: do RTSS (MSI Afterburner) se ele estiver aberto, senão do PresentMon.
 #[tauri::command]
-async fn hud_fps() -> serde_json::Value {
+async fn hud_fps(own: Option<bool>) -> serde_json::Value {
     let fg = pm_foreground_pid();
+    // modo "só CLEAN": não lê o RTSS, usa apenas o PresentMon do próprio app
     #[cfg(target_os = "windows")]
     {
-        if let Some((f, n)) = rtss_fps(fg) {
-            return serde_json::json!({ "fps": f.round(), "app": n, "src": "RTSS" });
+        if own != Some(true) {
+            if let Some((f, n)) = rtss_fps(fg) {
+                return serde_json::json!({ "fps": f.round(), "app": n, "src": "RTSS" });
+            }
         }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = own;
     }
     match pm_best_fps(fg) {
         Some((f, n)) => serde_json::json!({ "fps": f.round(), "app": n }),

@@ -57,7 +57,11 @@
     var gpuUtilFromSmi = null, cpuUtil = null, cpuHist = [];
     var sens = null; // leitura do LibreHardwareMonitor (null se indisponível)
     var ab = null;   // leitura do MSI Afterburner (null se ele não estiver aberto): é a referência, tem prioridade
-    function hasAb(k){ return ab && ab[k] != null; }
+    // modo da fonte dos dados: 'auto' copia o Afterburner quando ele está aberto; 'own' usa só os sensores do CLEAN
+    var ownMode = false;
+    function readMode(){ try{ ownMode = localStorage.getItem('fx_hud_src') === 'own'; }catch(e){} }
+    readMode(); setInterval(readMode, 1000);
+    function hasAb(k){ return !ownMode && ab && ab[k] != null; }
     function has(k){ return sens && sens[k] != null; }
     function statsTick(){
       inv('get_system_stats',{includeGpu:true}).then(function(s){
@@ -88,6 +92,7 @@
       if(hasAb('gpu_power')){ var gw2 = $('gpuW'); gw2.hidden = false; gw2.innerHTML = Math.round(ab.gpu_power) + '<span class="u">W</span>'; }
     }
     function abPoll(){
+      if(ownMode){ ab = null; return; }
       inv('hud_afterburner').then(function(r){
         ab = r || null;
         try{ if(ab) localStorage.setItem('fx_hud_ab','1'); else localStorage.removeItem('fx_hud_ab'); }catch(e){}
@@ -132,7 +137,7 @@
     var fpsShown = null, fpsSmooth = null, fpsLastGood = 0;
     function fpsTick(){
       if(!fpsOn) return;
-      inv('hud_fps').then(function(r){
+      inv('hud_fps',{ own: ownMode }).then(function(r){
         var now = Date.now();
         if(r && r.fps != null){
           fpsLastGood = now;
