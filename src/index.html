@@ -13195,6 +13195,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.130', date:'13/12/2026', items:[
+    '<b>CPU e GPU mais próximos do Afterburner, sem depender dele</b>: o uso da GPU agora vem da mesma API da AMD que o Afterburner usa (antes vinha do contador do Windows, que mede outra coisa), e CPU e GPU passam a ser a média de 1 segundo de leituras feitas 5 vezes por segundo, que oscila bem menos que uma leitura única.' ] },
   { v:'1.1.128', date:'13/12/2026', items:[
     '<b>Overlay 100% do CLEAN</b>: acabou a escolha de fonte. A pílula usa só os sensores e o medidor do próprio CLEAN, sem ler o Afterburner nem o RTSS. É só ligar e pronto. O diagnóstico (opcional) agora também lista quais programas o medidor de FPS está enxergando.' ] },
   { v:'1.1.127', date:'12/12/2026', items:[

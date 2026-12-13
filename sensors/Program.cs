@@ -1,6 +1,7 @@
 // Leitor de sensores do CLEAN. Usa a biblioteca LibreHardwareMonitorLib (MPL-2.0) e escreve
 // uma linha de JSON por segundo na saída padrão. O app lê essa linha e mostra no overlay.
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using LibreHardwareMonitor.Hardware;
@@ -31,6 +32,21 @@ namespace ClearSensors
                 if (s.SensorType == type && s.Value.HasValue) return s.Value;
             }
             return null;
+        }
+
+        // Média dos últimos 5 valores (1 s com leitura a cada 200 ms): uso de CPU e GPU oscila muito de um instante
+        // para o outro, e a média de 1 s é a melhor estimativa do valor real.
+        private static float? Avg(Queue<float> q, float? v)
+        {
+            if (v.HasValue && !float.IsNaN(v.Value) && !float.IsInfinity(v.Value))
+            {
+                q.Enqueue(v.Value);
+                while (q.Count > 5) q.Dequeue();
+            }
+            if (q.Count == 0) return null;
+            float s = 0f;
+            foreach (float x in q) s += x;
+            return s / q.Count;
         }
 
         private static int Main(string[] args)
@@ -71,6 +87,9 @@ namespace ClearSensors
             pc.IsCpuEnabled = true;
             pc.IsGpuEnabled = true;
             try { pc.Open(); } catch (Exception) { }
+
+            Queue<float> cpuQ = new Queue<float>();
+            Queue<float> gpuQ = new Queue<float>();
 
             while (true)
             {
@@ -119,6 +138,9 @@ namespace ClearSensors
                     }
                 }
 
+                cL = Avg(cpuQ, cL);
+                gL = Avg(gpuQ, gL);
+
                 try
                 {
                     Console.WriteLine("{\"cpu_temp\":" + F(cT) + ",\"cpu_load\":" + F(cL) + ",\"cpu_clock\":" + F(cC) + ",\"cpu_power\":" + F(cP)
@@ -129,7 +151,7 @@ namespace ClearSensors
                 {
                     return 0; // o app fechou a conversa: encerra
                 }
-                Thread.Sleep(1000);
+                Thread.Sleep(200);
             }
         }
     }

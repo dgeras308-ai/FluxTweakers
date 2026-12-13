@@ -71,8 +71,8 @@
         else { cv = s.cpu_percent; cs = 'Windows'; }
         // GPU: Afterburner primeiro (referência); sem ele, contador do Windows igual ao do Gerenciador de Tarefas
         if(hasAb('gpu_usage')){ g = ab.gpu_usage; gs = 'Afterburner'; }
+        else if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores (ADL)'; }
         else if(s.gpu_percent != null){ g = s.gpu_percent; gs = 'Windows (3D)'; }
-        else if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores'; }
         else { g = gpuUtilFromSmi; gs = 'nvidia-smi'; }
         $('cpuV').innerHTML = pct(cv);
         $('ramV').innerHTML = (s.ram_used_gb != null ? s.ram_used_gb.toFixed(1).replace('.',',') : '–') + '<span class="u">GB</span>';
