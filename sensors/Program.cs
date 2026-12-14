@@ -36,6 +36,16 @@ namespace ClearSensors
 
         // Média dos últimos 5 valores (1 s com leitura a cada 200 ms): uso de CPU e GPU oscila muito de um instante
         // para o outro, e a média de 1 s é a melhor estimativa do valor real.
+        // Procura um sensor pelo nome exato (sem cair no "primeiro do tipo").
+        private static float? Exact(IHardware hw, SensorType type, string name)
+        {
+            foreach (ISensor s in hw.Sensors)
+            {
+                if (s.SensorType == type && s.Value.HasValue && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)) return s.Value;
+            }
+            return null;
+        }
+
         private static float? Avg(Queue<float> q, float? v)
         {
             if (v.HasValue && !float.IsNaN(v.Value) && !float.IsInfinity(v.Value))
@@ -94,7 +104,7 @@ namespace ClearSensors
             while (true)
             {
                 float? cT = null, cL = null, cC = null, cP = null;
-                float? gT = null, gL = null, gC = null, gP = null, gM = null;
+                float? gT = null, gL = null, gC = null, gP = null, gM = null, gF = null;
                 float bestLoad = -1f;
 
                 foreach (IHardware hw in pc.Hardware)
@@ -134,6 +144,8 @@ namespace ClearSensors
                             gC = Pick(hw, SensorType.Clock, new[] { "GPU Core" });
                             gP = Pick(hw, SensorType.Power, new[] { "GPU Package", "GPU Total", "GPU Core" });
                             gM = Pick(hw, SensorType.SmallData, new[] { "GPU Memory Used" });
+                            // FPS que o próprio driver da AMD mede do app em tela cheia (-1 = ainda sem dado)
+                            gF = Exact(hw, SensorType.Factor, "Fullscreen FPS");
                         }
                     }
                 }
@@ -144,7 +156,7 @@ namespace ClearSensors
                 try
                 {
                     Console.WriteLine("{\"cpu_temp\":" + F(cT) + ",\"cpu_load\":" + F(cL) + ",\"cpu_clock\":" + F(cC) + ",\"cpu_power\":" + F(cP)
-                        + ",\"gpu_temp\":" + F(gT) + ",\"gpu_load\":" + F(gL) + ",\"gpu_clock\":" + F(gC) + ",\"gpu_power\":" + F(gP) + ",\"gpu_mem_mb\":" + F(gM) + "}");
+                        + ",\"gpu_temp\":" + F(gT) + ",\"gpu_load\":" + F(gL) + ",\"gpu_clock\":" + F(gC) + ",\"gpu_power\":" + F(gP) + ",\"gpu_mem_mb\":" + F(gM) + ",\"fps\":" + F(gF) + "}");
                     Console.Out.Flush();
                 }
                 catch (Exception)

@@ -13195,6 +13195,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.131', date:'14/12/2026', items:[
+    '<b>FPS do driver da AMD e CPU/GPU no critério do Gerenciador de Tarefas</b>: com placa AMD, o FPS passa a vir do próprio driver (o mesmo medidor do Adrenalin), que não erra por contar quadros de outro jeito. CPU e GPU voltam a usar os mesmos contadores do Gerenciador de Tarefas do Windows. Se o driver não informar FPS (jogo em janela, placa NVIDIA ou Intel), o medidor próprio do CLEAN continua como reserva.' ] },
   { v:'1.1.130', date:'13/12/2026', items:[
     '<b>CPU e GPU mais próximos do Afterburner, sem depender dele</b>: o uso da GPU agora vem da mesma API da AMD que o Afterburner usa (antes vinha do contador do Windows, que mede outra coisa), e CPU e GPU passam a ser a média de 1 segundo de leituras feitas 5 vezes por segundo, que oscila bem menos que uma leitura única.' ] },
   { v:'1.1.128', date:'13/12/2026', items:[
