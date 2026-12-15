@@ -56,22 +56,17 @@
 
     var gpuUtilFromSmi = null, cpuUtil = null, cpuHist = [];
     var sens = null; // leitura do LibreHardwareMonitor (null se indisponível)
-    var ab = null;   // leitura do MSI Afterburner (null se ele não estiver aberto): é a referência, tem prioridade
-    // modo da fonte dos dados: 'auto' copia o Afterburner quando ele está aberto; 'own' usa só os sensores do CLEAN
     // a pílula usa só os sensores e o medidor do próprio CLEAN (nunca lê o Afterburner nem o RTSS)
     var ownMode = true;
-    function hasAb(k){ return !ownMode && ab && ab[k] != null; }
     function has(k){ return sens && sens[k] != null; }
     function statsTick(){
       inv('get_system_stats',{includeGpu:true}).then(function(s){
         var cv, cs, g, gs;
-        if(hasAb('cpu_usage')){ cv = ab.cpu_usage; cs = 'Afterburner'; }
-        else if(cpuUtil != null){ cv = cpuUtil; cs = 'Windows (utility)'; }
+        if(cpuUtil != null){ cv = cpuUtil; cs = 'Windows (utility)'; }
         else if(s.cpu_percent != null){ cv = s.cpu_percent; cs = 'Windows'; }
         else { cv = has('cpu_load') ? sens.cpu_load : null; cs = 'Sensores'; }
-        // GPU: Afterburner primeiro (referência); sem ele, contador do Windows igual ao do Gerenciador de Tarefas
-        if(hasAb('gpu_usage')){ g = ab.gpu_usage; gs = 'Afterburner'; }
-        else if(s.gpu_percent != null){ g = s.gpu_percent; gs = 'Windows (3D)'; }
+        // GPU: contador do Windows igual ao do Gerenciador de Tarefas; os sensores ficam de reserva
+        if(s.gpu_percent != null){ g = s.gpu_percent; gs = 'Windows (3D)'; }
         else if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores (ADL)'; }
         else { g = gpuUtilFromSmi; gs = 'nvidia-smi'; }
         $('cpuV').innerHTML = pct(cv);
@@ -79,24 +74,6 @@
         $('gpuV').innerHTML = g != null ? pct(g) : '–';
         try{ localStorage.setItem('fx_hud_shown', JSON.stringify({ cpu: cv, cpuSrc: cs, gpu: g, gpuSrc: gs, t: Date.now() })); }catch(e){}
       }).catch(function(){});
-    }
-    // Afterburner: lido várias vezes por segundo e aplicado na hora, para a pílula acompanhar o overlay dele sem atraso
-    function applyAb(){
-      if(!ab) return;
-      if(hasAb('cpu_usage')) $('cpuV').innerHTML = pct(ab.cpu_usage);
-      if(hasAb('gpu_usage')) $('gpuV').innerHTML = pct(ab.gpu_usage);
-      if(hasAb('cpu_temp')) setTemp($('cpuT'), ab.cpu_temp);
-      if(hasAb('cpu_power')){ var cw = $('cpuW'); cw.hidden = false; cw.innerHTML = Math.round(ab.cpu_power) + '<span class="u">W</span>'; }
-      if(hasAb('gpu_temp')) setTemp($('gpuT'), ab.gpu_temp);
-      if(hasAb('gpu_power')){ var gw2 = $('gpuW'); gw2.hidden = false; gw2.innerHTML = Math.round(ab.gpu_power) + '<span class="u">W</span>'; }
-    }
-    function abPoll(){
-      if(ownMode){ ab = null; return; }
-      inv('hud_afterburner').then(function(r){
-        ab = r || null;
-        try{ if(ab) localStorage.setItem('fx_hud_ab','1'); else localStorage.removeItem('fx_hud_ab'); }catch(e){}
-        applyAb();
-      }).catch(function(){ ab = null; });
     }
     // uso da CPU igual ao do Gerenciador de Tarefas (Processor Utility)
     var liveOk = false, liveBusy = false;
@@ -116,8 +93,8 @@
     function sensTick(){
       if(sensBusy) return; sensBusy = true;
       inv('hud_cpu_sample').then(function(r){
-        var t = hasAb('cpu_temp') ? ab.cpu_temp : (has('cpu_temp') ? sens.cpu_temp : (r && r.temp_c != null ? r.temp_c : null));
-        var pw = hasAb('cpu_power') ? ab.cpu_power : (has('cpu_power') ? sens.cpu_power : (r && r.power_w != null ? r.power_w : null));
+        var t = has('cpu_temp') ? sens.cpu_temp : (r && r.temp_c != null ? r.temp_c : null);
+        var pw = has('cpu_power') ? sens.cpu_power : (r && r.power_w != null ? r.power_w : null);
         setTemp($('cpuT'), t);
         var w = $('cpuW');
         if(pw != null){ w.hidden = false; w.innerHTML = Math.round(pw) + '<span class="u">W</span>'; } else { w.hidden = true; }
@@ -165,9 +142,9 @@
     function gpuTick(){
       if(smiBusy) return; smiBusy = true;
       inv('gpu_telemetry').then(function(r){
-        if(hasAb('gpu_temp') || hasAb('gpu_power') || has('gpu_temp') || has('gpu_power')){
-          var gt = hasAb('gpu_temp') ? ab.gpu_temp : (has('gpu_temp') ? sens.gpu_temp : null);
-          var gw = hasAb('gpu_power') ? ab.gpu_power : (has('gpu_power') ? sens.gpu_power : null);
+        if(has('gpu_temp') || has('gpu_power')){
+          var gt = has('gpu_temp') ? sens.gpu_temp : null;
+          var gw = has('gpu_power') ? sens.gpu_power : null;
           setTemp($('gpuT'), gt);
           var sw = $('gpuW');
           if(gw != null){ sw.hidden = false; sw.innerHTML = Math.round(gw) + '<span class="u">W</span>'; } else { sw.hidden = true; }
@@ -189,10 +166,9 @@
         if(sensNull >= 6 && sensNull % 6 === 0){ inv('hud_sensors_start').catch(function(){}); }
       }).catch(function(){ sens = null; });
     }
+    try{ localStorage.removeItem('fx_hud_ab'); }catch(e){}
     sensPoll();
     statsTick(); cpuTick(); sensTick(); gpuTick(); fpsStart();
-    abPoll();
-    setInterval(abPoll, 400);
     setInterval(sensPoll, 1000);
     setInterval(function(){ if(!sensStarted) sensPoll(); }, 15000);
     setInterval(statsTick, 1000);

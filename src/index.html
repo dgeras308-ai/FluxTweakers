@@ -13020,9 +13020,8 @@ document.addEventListener('mousemove', (e)=>{
     const b=document.getElementById('hudBtn'); if(b){ b.textContent = on ? 'Desligar overlay' : 'Ligar overlay'; }
     const n=document.getElementById('hudNote');
     if(n){ let e=''; try{ e = localStorage.getItem('fx_hud_fps_err') || ''; }catch(x){} let a=''; try{ a = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){} const dbg = window.__hudDbg || ''; const parts = dbg.split(' || '); const resumo = parts[0] || ''; const detalhe = parts[1] || '';
-    const rtss = a.indexOf('(RTSS)') >= 0;
-    const msg = !on ? '' : (e ? ('FPS indisponível: ' + e) : (a ? ('Medindo o FPS de: ' + a + (!rtss && resumo ? ' — ' + resumo : '')) : (detalhe ? ('Sem FPS ainda. Diagnóstico: ' + detalhe) : ''))); let abOn=false; try{ abOn = localStorage.getItem('fx_hud_ab')==='1'; }catch(x){}
-    const fullMsg = (on && abOn ? 'Usando os dados do MSI Afterburner (CPU, GPU, temperaturas e watts iguais aos dele). ' : '') + msg;
+    const msg = !on ? '' : (e ? ('FPS indisponível: ' + e) : (a ? ('Medindo o FPS de: ' + a + (resumo ? ' — ' + resumo : '')) : (detalhe ? ('Sem FPS ainda. Diagnóstico: ' + detalhe) : ''))); try{ localStorage.removeItem('fx_hud_ab'); }catch(x){}
+    const fullMsg = msg;
     n.textContent = fullMsg; n.style.color = e ? '#f2555f' : ''; n.hidden = !fullMsg; }
     document.querySelectorAll('#hudPos button').forEach(x=>x.classList.toggle('on', x.dataset.pos===getPos()));
   }
@@ -13046,7 +13045,7 @@ document.addEventListener('mousemove', (e)=>{
     if(!document.getElementById('hudNote')) return;
     const on = await status();
     let app=''; try{ app = localStorage.getItem('fx_hud_fps_app') || ''; }catch(x){}
-    if(on && T() && !(app.indexOf('(RTSS)') >= 0)){ try{ window.__hudDbg = String(await T().invoke('hud_fps_debug')).slice(0,900); }catch(x){} } else { window.__hudDbg=''; }
+    if(on && T()){ try{ window.__hudDbg = String(await T().invoke('hud_fps_debug')).slice(0,900); }catch(x){} } else { window.__hudDbg=''; }
     paint(on);
   }, 2000);
   // religa sozinho se estava ligado quando o app foi fechado
@@ -13195,6 +13194,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.132', date:'15/12/2026', items:[
+    '<b>FPS medido do jogo certo</b>: o overlay estava pegando o FPS da própria janela da pílula (que desenha na taxa do monitor, 144) quando o jogo não entrava na conta, por isso o número ficava longe do FPS real. Agora ele mede só o programa em foco e nunca o CLEAN. A janela da pílula também não rouba mais o foco do jogo. O código de leitura do Afterburner e do RTSS foi removido do app, e a frase antiga "Usando os dados do MSI Afterburner" no card foi corrigida.' ] },
   { v:'1.1.131', date:'14/12/2026', items:[
     '<b>FPS do driver da AMD e CPU/GPU no critério do Gerenciador de Tarefas</b>: com placa AMD, o FPS passa a vir do próprio driver (o mesmo medidor do Adrenalin), que não erra por contar quadros de outro jeito. CPU e GPU voltam a usar os mesmos contadores do Gerenciador de Tarefas do Windows. Se o driver não informar FPS (jogo em janela, placa NVIDIA ou Intel), o medidor próprio do CLEAN continua como reserva.' ] },
   { v:'1.1.130', date:'13/12/2026', items:[
