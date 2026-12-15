@@ -54,20 +54,23 @@
     }
     align(); window.addEventListener('storage', align); setInterval(align, 2000);
 
-    var gpuUtilFromSmi = null, cpuUtil = null, cpuHist = [];
+    var gpuUtilFromSmi = null, cpuUtil = null, cpuHist = [], cpuClassic = null;
     var sens = null; // leitura do LibreHardwareMonitor (null se indisponível)
     // a pílula usa só os sensores e o medidor do próprio CLEAN (nunca lê o Afterburner nem o RTSS)
     var ownMode = true;
     function has(k){ return sens && sens[k] != null; }
     function statsTick(){
+      inv('hud_cpu_classic').then(function(v){ cpuClassic = (v != null && v >= 0) ? v : null; }).catch(function(){ cpuClassic = null; });
       inv('get_system_stats',{includeGpu:true}).then(function(s){
         var cv, cs, g, gs;
-        if(cpuUtil != null){ cv = cpuUtil; cs = 'Windows (utility)'; }
-        else if(s.cpu_percent != null){ cv = s.cpu_percent; cs = 'Windows'; }
-        else { cv = has('cpu_load') ? sens.cpu_load : null; cs = 'Sensores'; }
-        // GPU: contador do Windows igual ao do Gerenciador de Tarefas; os sensores ficam de reserva
-        if(s.gpu_percent != null){ g = s.gpu_percent; gs = 'Windows (3D)'; }
-        else if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores (ADL)'; }
+        // tempo de uso da CPU (critério do Afterburner/HWiNFO): sensores primeiro, depois o do próprio app
+        if(has('cpu_load')){ cv = sens.cpu_load; cs = 'Sensores'; }
+        else if(cpuClassic != null){ cv = cpuClassic; cs = 'Windows (tempo de uso)'; }
+        else if(cpuUtil != null){ cv = cpuUtil; cs = 'Windows (utility)'; }
+        else { cv = s.cpu_percent; cs = 'Windows'; }
+        // GPU: leitura da API do driver (a mesma do Adrenalin/Afterburner); contador do Windows de reserva
+        if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores (ADL)'; }
+        else if(s.gpu_percent != null){ g = s.gpu_percent; gs = 'Windows (3D)'; }
         else { g = gpuUtilFromSmi; gs = 'nvidia-smi'; }
         $('cpuV').innerHTML = pct(cv);
         $('ramV').innerHTML = (s.ram_used_gb != null ? s.ram_used_gb.toFixed(1).replace('.',',') : '–') + '<span class="u">GB</span>';

@@ -13194,6 +13194,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.133', date:'15/12/2026', items:[
+    '<b>CPU sem inflar no boost</b>: o uso da CPU agora é o tempo de uso real (o critério do Afterburner, HWiNFO e Monitor de Recursos). Antes usava o contador de "Utilização" do Windows, que multiplica pela frequência atual e passa do real quando o processador está em boost (68% reais apareciam como 79%). A GPU também voltou a ler a API do driver, a mesma do Adrenalin.' ] },
   { v:'1.1.132', date:'15/12/2026', items:[
     '<b>FPS medido do jogo certo</b>: o overlay estava pegando o FPS da própria janela da pílula (que desenha na taxa do monitor, 144) quando o jogo não entrava na conta, por isso o número ficava longe do FPS real. Agora ele mede só o programa em foco e nunca o CLEAN. A janela da pílula também não rouba mais o foco do jogo. O código de leitura do Afterburner e do RTSS foi removido do app, e a frase antiga "Usando os dados do MSI Afterburner" no card foi corrigida.' ] },
   { v:'1.1.131', date:'14/12/2026', items:[
