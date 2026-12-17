@@ -5987,7 +5987,6 @@ fpsPanel.innerHTML = `
       </div>
       <p class="pf-card-note" id="hudNote" style="margin-top:10px" hidden></p>
       <p class="pf-card-note" id="fsNote" style="margin-top:12px;color:#f2a33a" hidden></p>
-      <button type="button" class="pf-btn" id="pmInstallBtn" style="margin-top:10px" hidden>Instalar medidor de FPS</button>
       <details id="hudCmp" style="margin-top:14px">
         <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)">Diagnóstico dos números (para suporte)</summary>
         <pre id="hudCmpOut" style="margin:10px 0 0;font-size:11.5px;line-height:1.7;white-space:pre-wrap;color:var(--text);font-family:Consolas,monospace">Carregando...</pre>
@@ -13057,82 +13056,6 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
-// ---------- Medidor de FPS (PresentMon já vem dentro do CLEAN): caixinha para instalar ----------
-(function(){
-  const T = ()=> window.__TAURI__ && window.__TAURI__.core;
-  const sleep = ms => new Promise(r=>setTimeout(r,ms));
-  const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
-  const set = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
-  async function status(){ try{ return await T().invoke('presentmon_status'); }catch(e){ return null; } }
-
-  function box(st){
-    if(document.getElementById('wnOverlay')) return;
-    const ov = document.createElement('div');
-    ov.id = 'wnOverlay';
-    const close = ()=> ov.remove();
-    const render = (html, buttons)=>{
-      ov.innerHTML = '<div class="wn-card" role="dialog" aria-modal="true" style="max-width:460px">' +
-        '<div class="wn-head"><p class="wn-kicker">Overlay no jogo</p><h2 class="wn-title">Medidor de FPS</h2></div>' +
-        '<div class="wn-body" style="font-size:13px;line-height:1.55;color:var(--muted)">' + html + '</div>' +
-        '<div class="wn-foot" style="gap:10px">' + buttons + '</div></div>';
-    };
-    const ghost = 'style="background:transparent;border:1px solid var(--item-border);color:var(--muted)"';
-    render('<p style="margin:0 0 8px">Para mostrar o <b style="color:var(--text)">FPS real</b> do jogo, o CLEAN usa o <b style="color:var(--text)">PresentMon</b>, a ferramenta oficial da Intel. Ela já vem dentro do app: <b style="color:var(--text)">nada é baixado</b>, só precisa da sua permissão para instalar.</p>',
-      '<button class="wn-btn" id="pmNo" ' + ghost + '>Agora não</button><button class="wn-btn" id="pmYes">Instalar</button>');
-    document.body.appendChild(ov);
-    ov.addEventListener('click', e => { if(e.target === ov) close(); });
-    ov.addEventListener('click', async e => {
-      const id = e.target && e.target.id;
-      if(id === 'pmNo'){ set('fx_pm_snooze', window.__appVer || '1'); close(); }
-      if(id === 'pmYes'){
-        e.target.disabled = true; e.target.textContent = 'Instalando...';
-        try{
-          await T().invoke('presentmon_install');
-          const s2 = await status();
-          if(s2 && !s2.elevated){
-            render('<p style="margin:0 0 8px"><b style="color:var(--text)">Instalado.</b> Falta uma coisa: para medir o FPS, o Windows exige que o CLEAN esteja aberto como <b style="color:var(--text)">administrador</b>. Posso reabrir agora (o Windows vai pedir permissão).</p>',
-              '<button class="wn-btn" id="pmLater" ' + ghost + '>Mais tarde</button><button class="wn-btn" id="pmAdmin">Reabrir como administrador</button>');
-          } else {
-            if(typeof showToast === 'function') showToast('Medidor de FPS instalado.', 'success');
-            close();
-          }
-        }catch(err){
-          if(typeof showToast === 'function') showToast(String(err), 'error');
-          e.target.disabled = false; e.target.textContent = 'Tentar de novo';
-        }
-      }
-      if(id === 'pmLater') close();
-      if(id === 'pmAdmin'){
-        e.target.disabled = true; e.target.textContent = 'Aguardando permissão...';
-        try{ await T().invoke('relaunch_as_admin'); }
-        catch(err){ if(typeof showToast === 'function') showToast(String(err), 'error'); e.target.disabled = false; e.target.textContent = 'Reabrir como administrador'; }
-      }
-    });
-  }
-
-  // botão no card do overlay (aparece enquanto o medidor não estiver instalado)
-  document.addEventListener('click', async e => {
-    if(e.target && e.target.id === 'pmInstallBtn'){ const st = await status(); if(st) box(st); }
-  });
-  setInterval(async ()=>{
-    const b = document.getElementById('pmInstallBtn'); if(!b || !T()) return;
-    const st = await status(); b.hidden = !st || st.installed;
-  }, 3000);
-
-  // ao instalar/atualizar: pergunta uma vez por versão enquanto não estiver instalado
-  (async function init(){
-    if(!T()) return;
-    try{ window.__appVer = await window.__TAURI__.app.getVersion(); }catch(e){}
-    for(let i=0;i<60;i++){ const ac = document.getElementById('appContent'); if(ac && !ac.hidden) break; await sleep(700); }
-    await sleep(1500);
-    const st = await status();
-    if(!st || st.installed) return;
-    if(get('fx_pm_snooze') === (window.__appVer || '1')) return;
-    while(document.getElementById('wnOverlay')) await sleep(800); // espera o aviso de novidades fechar
-    box(st);
-  })();
-})();
-
 // ---------- Overlay: avisa quando o jogo está em tela cheia exclusiva (a pílula não consegue aparecer) ----------
 (function(){
   const T = ()=> window.__TAURI__ && window.__TAURI__.core;
@@ -13194,6 +13117,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.134', date:'17/12/2026', items:[
+    '<b>Overlay sem passos extras</b>: o medidor de FPS (PresentMon, que já vem dentro do CLEAN) agora se instala sozinho na primeira vez, sem caixinha nem botão. É só ligar o overlay e jogar.' ] },
   { v:'1.1.133', date:'15/12/2026', items:[
     '<b>CPU sem inflar no boost</b>: o uso da CPU agora é o tempo de uso real (o critério do Afterburner, HWiNFO e Monitor de Recursos). Antes usava o contador de "Utilização" do Windows, que multiplica pela frequência atual e passa do real quando o processador está em boost (68% reais apareciam como 79%). A GPU também voltou a ler a API do driver, a mesma do Adrenalin.' ] },
   { v:'1.1.132', date:'15/12/2026', items:[

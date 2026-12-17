@@ -5444,8 +5444,13 @@ fn pm_start() -> Result<bool, String> {
         }
         *g = None;
     }
+    // o PresentMon já vem dentro do CLEAN: instala sozinho na primeira vez, sem perguntar nada
     if !pm_is_installed() {
-        return Err("O medidor de FPS ainda não foi instalado (use o aviso do CLEAN ou o botão no card do overlay)".to_string());
+        let path = pm_install_path();
+        if let Some(dir) = path.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        fs::write(&path, PRESENTMON_EXE).map_err(|e| format!("Não consegui preparar o medidor de FPS: {e}"))?;
     }
     let exe = pm_install_path();
     // 1) métricas v2 com FrameType (permite descartar os quadros gerados pelo driver: AMD AFMF, XeSS-FG);
