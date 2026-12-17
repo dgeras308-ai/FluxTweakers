@@ -115,31 +115,23 @@
     }
     var fpsShown = null, fpsSmooth = null, fpsLastGood = 0;
     function fpsTick(){
-      // 1º: FPS que o driver da AMD mede do jogo em tela cheia (mesma fonte do Adrenalin)
-      if(has('fps') && sens.fps >= 1){
-        fpsLastGood = Date.now(); fpsSmooth = sens.fps;
-        var v0 = Math.round(sens.fps);
-        if(v0 !== fpsShown){ fpsShown = v0; $('fpsV').textContent = v0; }
-        try{ localStorage.setItem('fx_hud_fps_val', String(v0)); localStorage.setItem('fx_hud_fps_app', 'driver AMD'); }catch(e){}
-        return;
-      }
-      if(!fpsOn) return;
-      inv('hud_fps',{ own: ownMode }).then(function(r){
-        var now = Date.now();
-        if(r && r.fps != null){
-          fpsLastGood = now;
-          // o RTSS já entrega o FPS médio dele: mostra exatamente esse valor, sem suavizar de novo
-          fpsSmooth = (r.src === 'RTSS' || fpsSmooth == null) ? r.fps : fpsSmooth * 0.5 + r.fps * 0.5;
-          try{ if(r.app) localStorage.setItem('fx_hud_fps_app', r.app + (r.src ? ' (' + r.src + ')' : '')); }catch(e){}
-        } else if(now - fpsLastGood > 4000){
-          fpsSmooth = null;
-          try{ localStorage.removeItem('fx_hud_fps_app'); }catch(e){}
-        }
+      // 1º: medidor frame a frame do CLEAN (conta os quadros do jogo como o contador do próprio jogo);
+      // 2º (reserva): FPS que o driver da AMD mede em tela cheia
+      var adl = (has('fps') && sens.fps >= 1) ? sens.fps : null;
+      var pm = fpsOn ? inv('hud_fps',{ own: true }).catch(function(){ return null; }) : Promise.resolve(null);
+      pm.then(function(r){
+        var now = Date.now(), app = '';
+        if(r && r.fps != null){ fpsLastGood = now; fpsSmooth = r.fps; app = r.app || 'PresentMon'; }
+        else if(adl != null){ fpsLastGood = now; fpsSmooth = adl; app = 'driver AMD'; }
+        else if(now - fpsLastGood > 4000){ fpsSmooth = null; }
         // leituras que falham por instantes não derrubam o número: ele só vira "–" depois de 4 s sem quadros
         var v = fpsSmooth == null ? null : Math.round(fpsSmooth);
         if(v !== fpsShown){ fpsShown = v; $('fpsV').textContent = v == null ? '–' : v; }
-        try{ localStorage.setItem('fx_hud_shown_fps', JSON.stringify({ fps: v, src: (r && r.src) ? r.src : (r ? 'PresentMon' : '-'), app: r && r.app ? r.app : '', t: Date.now() })); }catch(e){}
-      }).catch(function(){});
+        try{
+          localStorage.setItem('fx_hud_fps_val', v == null ? '' : String(v));
+          if(app) localStorage.setItem('fx_hud_fps_app', app); else if(v == null) localStorage.removeItem('fx_hud_fps_app');
+        }catch(e){}
+      });
     }
     var smiBusy = false;
     function gpuTick(){

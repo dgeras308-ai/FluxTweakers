@@ -6051,29 +6051,21 @@ fn pm_fps_of(dq: &std::collections::VecDeque<(std::time::Instant, f64)>, now: st
     Some(n as f64 / sum * 1000.0)
 }
 
-/// Último programa em foco que não era o próprio CLEAN (para a pílula não apagar quando o foco passa por ele).
-static PM_LAST_FG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Último programa que estava em foco E desenhando quadros (o jogo). Serve para o FPS continuar aparecendo quando
+/// o foco passa por outra janela (Gerenciador de Tarefas, navegador, o próprio CLEAN) com o jogo ainda rodando.
+static PM_LAST_GAME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// FPS medido pelo PresentMon do programa que está em primeiro plano. Nunca considera o próprio CLEAN
-/// (a janela da pílula também "desenha quadros", na taxa do monitor) nem o desktop, navegadores e apps comuns.
-fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
-    use std::sync::atomic::Ordering;
+/// FPS do processo `pid` pelo PresentMon (None se ele for o CLEAN, um app comum, ou não estiver desenhando).
+fn pm_fps_for_pid(pid: u32) -> Option<(f64, String)> {
     let now = std::time::Instant::now();
     let own_pid = std::process::id();
+    if pid == 0 || pid == own_pid {
+        return None;
+    }
     let own_exe = std::env::current_exe()
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()))
         .unwrap_or_default();
-    // foco no próprio CLEAN (ou em nada): usa o último programa que estava em foco
-    let target = if fg == 0 || fg == own_pid {
-        PM_LAST_FG.load(Ordering::Relaxed)
-    } else {
-        PM_LAST_FG.store(fg, Ordering::Relaxed);
-        fg
-    };
-    if target == 0 || target == own_pid {
-        return None;
-    }
     let skip = [
         "dwm.exe", "explorer.exe", "msedgewebview2.exe", "fluxtweakers.exe", "clean.exe", "chrome.exe", "msedge.exe",
         "firefox.exe", "opera.exe", "brave.exe", "discord.exe", "steamwebhelper.exe", "searchhost.exe",
@@ -6086,8 +6078,8 @@ fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
     let mut best: Option<(f64, String)> = None;
     if let Ok(g) = PM_FRAMES.lock() {
         if let Some(map) = g.as_ref() {
-            for ((pid, _chain), (name, dq)) in map.iter() {
-                if *pid != target {
+            for ((p, _chain), (name, dq)) in map.iter() {
+                if *p != pid {
                     continue;
                 }
                 let lname = name.to_lowercase();
@@ -6103,6 +6095,21 @@ fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
         }
     }
     best
+}
+
+/// FPS do jogo: do programa em foco se ele estiver desenhando quadros; senão, do último jogo que esteve em foco
+/// (assim o número não some quando você clica no Gerenciador de Tarefas ou no CLEAN com o jogo rodando).
+fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
+    use std::sync::atomic::Ordering;
+    if let Some(r) = pm_fps_for_pid(fg) {
+        PM_LAST_GAME.store(fg, Ordering::Relaxed);
+        return Some(r);
+    }
+    let last = PM_LAST_GAME.load(Ordering::Relaxed);
+    if last != 0 && last != fg {
+        return pm_fps_for_pid(last);
+    }
+    None
 }
 
 /// FPS atual medido pelo PresentMon embutido.
