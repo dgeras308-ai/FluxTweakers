@@ -13117,6 +13117,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.136', date:'17/12/2026', items:[
+    '<b>FPS do jogo certo, e CPU/GPU como no Gerenciador de Tarefas</b>: o CLEAN agora descobre qual é o jogo pelo programa que mais usa a GPU 3D (sem depender de qual janela está em foco) e mede o FPS só dele, quadro a quadro. Antes ele podia pegar o FPS de outro programa que passou pelo foco (por isso apareciam 30 FPS com o jogo a 118), e eu também usava o FPS do driver da AMD como reserva, que erra. CPU e GPU voltaram a usar os mesmos contadores do Gerenciador de Tarefas.' ] },
   { v:'1.1.135', date:'17/12/2026', items:[
     '<b>FPS não some mais ao clicar em outra janela</b>: o overlay agora continua mostrando o FPS do jogo mesmo quando o foco passa pelo Gerenciador de Tarefas, pelo navegador ou pelo CLEAN com o jogo rodando. E o FPS passa a vir primeiro do medidor frame a frame do CLEAN, que conta como o contador do próprio jogo; o do driver da AMD fica de reserva.' ] },
   { v:'1.1.134', date:'17/12/2026', items:[

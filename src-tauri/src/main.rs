@@ -6066,15 +6066,6 @@ fn pm_fps_for_pid(pid: u32) -> Option<(f64, String)> {
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()))
         .unwrap_or_default();
-    let skip = [
-        "dwm.exe", "explorer.exe", "msedgewebview2.exe", "fluxtweakers.exe", "clean.exe", "chrome.exe", "msedge.exe",
-        "firefox.exe", "opera.exe", "brave.exe", "discord.exe", "steamwebhelper.exe", "searchhost.exe",
-        "shellexperiencehost.exe", "textinputhost.exe", "startmenuexperiencehost.exe", "applicationframehost.exe",
-        "taskmgr.exe", "systemsettings.exe", "mmc.exe", "notepad.exe", "calculatorapp.exe", "code.exe", "slack.exe",
-        "spotify.exe", "telegram.exe", "whatsapp.exe", "whatsapp.root.exe", "claude.exe", "obs64.exe", "widgets.exe",
-        "lockapp.exe", "sihost.exe", "runtimebroker.exe", "photos.exe", "microsoft.photos.exe", "vlc.exe",
-        "searchapp.exe", "wmplayer.exe", "mspaint.exe", "winword.exe", "excel.exe", "powerpnt.exe",
-    ];
     let mut best: Option<(f64, String)> = None;
     if let Ok(g) = PM_FRAMES.lock() {
         if let Some(map) = g.as_ref() {
@@ -6083,7 +6074,7 @@ fn pm_fps_for_pid(pid: u32) -> Option<(f64, String)> {
                     continue;
                 }
                 let lname = name.to_lowercase();
-                if lname == own_exe || skip.contains(&lname.as_str()) {
+                if hud_is_not_game(&lname, &own_exe) {
                     continue;
                 }
                 if let Some(f) = pm_fps_of(dq, now) {
@@ -6097,10 +6088,104 @@ fn pm_fps_for_pid(pid: u32) -> Option<(f64, String)> {
     best
 }
 
-/// FPS do jogo: do programa em foco se ele estiver desenhando quadros; senão, do último jogo que esteve em foco
-/// (assim o número não some quando você clica no Gerenciador de Tarefas ou no CLEAN com o jogo rodando).
+/// Consulta do Windows com o uso do motor 3D da GPU por processo (a mesma fonte do Gerenciador de Tarefas).
+#[cfg(target_os = "windows")]
+struct HudGpuProbe {
+    query: isize,
+    engine: isize,
+}
+#[cfg(target_os = "windows")]
+static HUD_GPU_PROBE: Mutex<Option<HudGpuProbe>> = Mutex::new(None);
+
+/// Nomes de programas que nunca são "o jogo" (desktop, navegadores, overlays, apps comuns).
+fn hud_is_not_game(lname: &str, own_exe: &str) -> bool {
+    const SKIP: &[&str] = &[
+        "dwm.exe", "explorer.exe", "msedgewebview2.exe", "fluxtweakers.exe", "clean.exe", "chrome.exe", "msedge.exe",
+        "firefox.exe", "opera.exe", "brave.exe", "discord.exe", "steamwebhelper.exe", "searchhost.exe",
+        "shellexperiencehost.exe", "textinputhost.exe", "startmenuexperiencehost.exe", "applicationframehost.exe",
+        "taskmgr.exe", "systemsettings.exe", "mmc.exe", "notepad.exe", "calculatorapp.exe", "code.exe", "slack.exe",
+        "spotify.exe", "telegram.exe", "whatsapp.exe", "whatsapp.root.exe", "claude.exe", "obs64.exe", "widgets.exe",
+        "lockapp.exe", "sihost.exe", "runtimebroker.exe", "photos.exe", "microsoft.photos.exe", "vlc.exe",
+        "searchapp.exe", "wmplayer.exe", "mspaint.exe", "winword.exe", "excel.exe", "powerpnt.exe",
+        "radeonsoftware.exe", "amdrssrcext.exe", "gamebar.exe", "gamebarftserver.exe", "xboxgamebarwidgets.exe",
+        "nvidia overlay.exe", "steam.exe",
+    ];
+    lname == own_exe || SKIP.contains(&lname)
+}
+
+/// PID do programa que mais usa o motor 3D da GPU agora (o jogo), ignorando o CLEAN e programas comuns.
+/// A primeira chamada só prepara a leitura (devolve None).
+#[cfg(target_os = "windows")]
+fn hud_top_gpu_pid() -> Option<u32> {
+    use std::collections::HashMap;
+    let mut guard = HUD_GPU_PROBE.lock().ok()?;
+    if guard.is_none() {
+        unsafe {
+            let mut query: isize = 0;
+            if PdhOpenQueryW(std::ptr::null(), 0, &mut query) != 0 {
+                return None;
+            }
+            let wide: Vec<u16> = r"\GPU Engine(*)\Utilization Percentage".encode_utf16().chain(std::iter::once(0)).collect();
+            let mut counter: isize = 0;
+            if PdhAddEnglishCounterW(query, wide.as_ptr(), 0, &mut counter) != 0 {
+                PdhCloseQuery(query);
+                return None;
+            }
+            PdhCollectQueryData(query);
+            *guard = Some(HudGpuProbe { query, engine: counter });
+        }
+        return None;
+    }
+    let probe = guard.as_ref()?;
+    unsafe {
+        if PdhCollectQueryData(probe.query) != 0 {
+            return None;
+        }
+    }
+    let own_pid = std::process::id();
+    let mut per_pid: HashMap<u32, f64> = HashMap::new();
+    for (name, val) in read_pdh_array(probe.engine) {
+        if !name.contains("engtype_3D") {
+            continue;
+        }
+        if let Some(pid) = pdh_pid(&name) {
+            *per_pid.entry(pid).or_insert(0.0) += val;
+        }
+    }
+    let mut ranked: Vec<(u32, f64)> = per_pid.into_iter().filter(|(pid, v)| *pid != 0 && *pid != own_pid && *v >= 3.0).collect();
+    ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    let own_exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()))
+        .unwrap_or_default();
+    let mut sys = System::new();
+    for (pid, _) in ranked.into_iter().take(6) {
+        sys.refresh_processes(ProcessesToUpdate::Some(&[sysinfo::Pid::from_u32(pid)]), true);
+        let name = sys
+            .process(sysinfo::Pid::from_u32(pid))
+            .map(|p| p.name().to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        if !name.is_empty() && !hud_is_not_game(&name, &own_exe) {
+            return Some(pid);
+        }
+    }
+    None
+}
+
+/// FPS do jogo. O jogo é o programa que mais usa a GPU 3D (não depende de qual janela está em foco); se o
+/// medidor não enxergar esse programa, tenta o que está em foco e, por último, o último jogo medido.
+/// Se nada disso estiver desenhando quadros, devolve None (melhor "–" do que o FPS de outro programa).
 fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
     use std::sync::atomic::Ordering;
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(top) = hud_top_gpu_pid() {
+            if let Some(r) = pm_fps_for_pid(top) {
+                PM_LAST_GAME.store(top, Ordering::Relaxed);
+                return Some(r);
+            }
+        }
+    }
     if let Some(r) = pm_fps_for_pid(fg) {
         PM_LAST_GAME.store(fg, Ordering::Relaxed);
         return Some(r);

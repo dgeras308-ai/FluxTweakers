@@ -60,17 +60,16 @@
     var ownMode = true;
     function has(k){ return sens && sens[k] != null; }
     function statsTick(){
-      inv('hud_cpu_classic').then(function(v){ cpuClassic = (v != null && v >= 0) ? v : null; }).catch(function(){ cpuClassic = null; });
       inv('get_system_stats',{includeGpu:true}).then(function(s){
         var cv, cs, g, gs;
-        // tempo de uso da CPU (critério do Afterburner/HWiNFO): sensores primeiro, depois o do próprio app
-        if(has('cpu_load')){ cv = sens.cpu_load; cs = 'Sensores'; }
-        else if(cpuClassic != null){ cv = cpuClassic; cs = 'Windows (tempo de uso)'; }
-        else if(cpuUtil != null){ cv = cpuUtil; cs = 'Windows (utility)'; }
-        else { cv = s.cpu_percent; cs = 'Windows'; }
-        // GPU: leitura da API do driver (a mesma do Adrenalin/Afterburner); contador do Windows de reserva
-        if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores (ADL)'; }
-        else if(s.gpu_percent != null){ g = s.gpu_percent; gs = 'Windows (3D)'; }
+        // CPU e GPU pelos mesmos contadores do Gerenciador de Tarefas do Windows (a referência de qualquer usuário)
+        if(cpuUtil != null){ cv = cpuUtil; cs = 'Windows (Gerenciador de Tarefas)'; }
+        else if(s.cpu_percent != null){ cv = s.cpu_percent; cs = 'Windows'; }
+        else if(has('cpu_load')){ cv = sens.cpu_load; cs = 'Sensores'; }
+        else { cv = cpuClassic; cs = 'Windows (tempo de uso)'; }
+        // GPU: contador do Windows (o mesmo do Gerenciador de Tarefas); sensores de reserva
+        if(s.gpu_percent != null){ g = s.gpu_percent; gs = 'Windows (Gerenciador de Tarefas)'; }
+        else if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores (ADL)'; }
         else { g = gpuUtilFromSmi; gs = 'nvidia-smi'; }
         $('cpuV').innerHTML = pct(cv);
         $('ramV').innerHTML = (s.ram_used_gb != null ? s.ram_used_gb.toFixed(1).replace('.',',') : '–') + '<span class="u">GB</span>';
@@ -117,7 +116,7 @@
     function fpsTick(){
       // 1º: medidor frame a frame do CLEAN (conta os quadros do jogo como o contador do próprio jogo);
       // 2º (reserva): FPS que o driver da AMD mede em tela cheia
-      var adl = (has('fps') && sens.fps >= 1) ? sens.fps : null;
+      var adl = null; // o FPS do driver da AMD não serve como FPS do jogo (variava de 30 a 87 com o jogo a 78-118): não é usado
       var pm = fpsOn ? inv('hud_fps',{ own: true }).catch(function(){ return null; }) : Promise.resolve(null);
       pm.then(function(r){
         var now = Date.now(), app = '';
