@@ -55,6 +55,8 @@
     align(); window.addEventListener('storage', align); setInterval(align, 2000);
 
     var gpuUtilFromSmi = null, cpuUtil = null, cpuHist = [], cpuClassic = null;
+    // registro silencioso de 5 minutos (1 linha por segundo) com TODAS as fontes, para conferir erros depois
+    var logBuf = [], logTicks = 0, lastFpsApp = '', lastFpsRaw = null;
     var sens = null; // leitura do LibreHardwareMonitor (null se indisponível)
     // a pílula usa só os sensores e o medidor do próprio CLEAN (nunca lê o Afterburner nem o RTSS)
     var ownMode = true;
@@ -74,7 +76,17 @@
         $('cpuV').innerHTML = pct(cv);
         $('ramV').innerHTML = (s.ram_used_gb != null ? s.ram_used_gb.toFixed(1).replace('.',',') : '–') + '<span class="u">GB</span>';
         $('gpuV').innerHTML = g != null ? pct(g) : '–';
-        try{ localStorage.setItem('fx_hud_shown', JSON.stringify({ cpu: cv, cpuSrc: cs, gpu: g, gpuSrc: gs, t: Date.now() })); }catch(e){}
+        try{ localStorage.setItem('fx_hud_shown', JSON.stringify({ cpu: cv, cs: cs, gpu: g, gs: gs, t: Date.now() })); }catch(e){}
+        try{
+          logBuf.push({
+            t: Date.now(), cpu: cv, cs: cs, gpu: g, gs: gs,
+            cpuUtil: cpuUtil, cpuPct: s.cpu_percent, cpuLhm: has('cpu_load') ? sens.cpu_load : null,
+            gpuPdh: s.gpu_percent, gpuLhm: has('gpu_load') ? sens.gpu_load : null,
+            ram: s.ram_used_gb, fps: fpsShown, fpsApp: lastFpsApp, fpsRaw: lastFpsRaw, fpsDrv: has('fps') ? sens.fps : null
+          });
+          if(logBuf.length > 300) logBuf.shift();
+          if(++logTicks % 5 === 0) localStorage.setItem('fx_hud_log', JSON.stringify(logBuf));
+        }catch(e){}
       }).catch(function(){});
     }
     // uso da CPU igual ao do Gerenciador de Tarefas (Processor Utility)
@@ -120,10 +132,12 @@
       var pm = fpsOn ? inv('hud_fps',{ own: true }).catch(function(){ return null; }) : Promise.resolve(null);
       pm.then(function(r){
         var now = Date.now(), app = '';
+        lastFpsRaw = (r && r.fps != null) ? r.fps : null;
         if(r && r.fps != null){ fpsLastGood = now; fpsSmooth = r.fps; app = r.app || 'PresentMon'; }
         else if(adl != null){ fpsLastGood = now; fpsSmooth = adl; app = 'driver AMD'; }
         else if(now - fpsLastGood > 4000){ fpsSmooth = null; }
         // leituras que falham por instantes não derrubam o número: ele só vira "–" depois de 4 s sem quadros
+        lastFpsApp = app || lastFpsApp;
         var v = fpsSmooth == null ? null : Math.round(fpsSmooth);
         if(v !== fpsShown){ fpsShown = v; $('fpsV').textContent = v == null ? '–' : v; }
         try{

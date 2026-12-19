@@ -5991,6 +5991,7 @@ fpsPanel.innerHTML = `
         <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)">Diagnóstico dos números (para suporte)</summary>
         <pre id="hudCmpOut" style="margin:10px 0 0;font-size:11.5px;line-height:1.7;white-space:pre-wrap;color:var(--text);font-family:Consolas,monospace">Carregando...</pre>
         <button type="button" class="pf-btn" id="hudCmpCopy" style="margin-top:10px">Copiar texto</button>
+        <button type="button" class="pf-btn" id="hudLogCopy" style="margin-top:10px">Copiar o último teste (5 min)</button>
       </details>
       <div class="hud-pos" id="hudPos">
         <button type="button" data-pos="top-center">Topo centro</button>
@@ -13114,9 +13115,36 @@ document.addEventListener('mousemove', (e)=>{
   });
 })();
 
+// ---------- Overlay: copiar o registro dos últimos 5 minutos (todas as fontes, 1 linha por segundo) ----------
+(function(){
+  const n1 = (v)=> (v == null || isNaN(v)) ? '' : String(Math.round(v*10)/10);
+  const mean = (rows,k)=>{ const a = rows.map(r=>r[k]).filter(v=>typeof v === 'number' && !isNaN(v)); return a.length ? a.reduce((x,y)=>x+y,0)/a.length : null; };
+  document.addEventListener('click', async (e)=>{
+    if(!e.target || e.target.id !== 'hudLogCopy') return;
+    let rows = []; try{ rows = JSON.parse(localStorage.getItem('fx_hud_log') || '[]'); }catch(x){}
+    if(!rows.length){ if(typeof showToast==='function') showToast('Ainda não há teste: deixe o overlay ligado enquanto joga uns 2 minutos.', 'error'); return; }
+    const t0 = rows[0].t;
+    const L = [];
+    L.push('CLEAN overlay - registro de ' + rows.length + ' s');
+    L.push('MÉDIAS  CPU pílula ' + n1(mean(rows,'cpu')) + ' | utility(Windows) ' + n1(mean(rows,'cpuPct')) + ' | CPU sensores ' + n1(mean(rows,'cpuLhm')) +
+           ' | GPU pílula ' + n1(mean(rows,'gpu')) + ' | GPU Windows ' + n1(mean(rows,'gpuPdh')) + ' | GPU sensores ' + n1(mean(rows,'gpuLhm')) +
+           ' | FPS pílula ' + n1(mean(rows,'fps')) + ' | FPS driver ' + n1(mean(rows,'fpsDrv')));
+    const apps = {}; rows.forEach(r=>{ if(r.fpsApp) apps[r.fpsApp] = (apps[r.fpsApp]||0)+1; });
+    L.push('FPS medido de: ' + (Object.keys(apps).map(k=>k+' ('+apps[k]+' s)').join(', ') || 'ninguém'));
+    L.push('seg;cpu;fonteCpu;cpuUtil;cpuPct;cpuSens;gpu;fonteGpu;gpuWin;gpuSens;ram;fps;fpsMedidor;fpsDriver');
+    rows.filter((r,i)=> i % 2 === 0).slice(-90).forEach(r=>{
+      L.push([Math.round((r.t-t0)/1000), n1(r.cpu), r.cs||'', n1(r.cpuUtil), n1(r.cpuPct), n1(r.cpuLhm), n1(r.gpu), r.gs||'', n1(r.gpuPdh), n1(r.gpuLhm), n1(r.ram), n1(r.fps), n1(r.fpsRaw), n1(r.fpsDrv)].join(';'));
+    });
+    try{ await navigator.clipboard.writeText(L.join('\n')); if(typeof showToast==='function') showToast('Teste copiado. Cole no chat e diga o FPS que o jogo mostrava.', 'success'); }
+    catch(err){ if(typeof showToast==='function') showToast('Não consegui copiar.', 'error'); }
+  });
+})();
+
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.138', date:'19/12/2026', items:[
+    '<b>Registro automático de teste</b>: enquanto o overlay está ligado, o CLEAN guarda em silêncio os últimos 5 minutos (1 linha por segundo) com CPU, GPU e FPS de cada fonte. No Diagnóstico do card tem o botão "Copiar o último teste", que copia um resumo para você colar no suporte. Não precisa fazer nada durante o jogo.' ] },
   { v:'1.1.136', date:'17/12/2026', items:[
     '<b>FPS do jogo certo, e CPU/GPU como no Gerenciador de Tarefas</b>: o CLEAN agora descobre qual é o jogo pelo programa que mais usa a GPU 3D (sem depender de qual janela está em foco) e mede o FPS só dele, quadro a quadro. Antes ele podia pegar o FPS de outro programa que passou pelo foco (por isso apareciam 30 FPS com o jogo a 118), e eu também usava o FPS do driver da AMD como reserva, que erra. CPU e GPU voltaram a usar os mesmos contadores do Gerenciador de Tarefas.' ] },
   { v:'1.1.135', date:'17/12/2026', items:[
