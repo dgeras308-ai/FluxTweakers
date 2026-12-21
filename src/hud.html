@@ -56,7 +56,7 @@
 
     var gpuUtilFromSmi = null, cpuUtil = null, cpuHist = [], cpuClassic = null;
     // registro silencioso de 5 minutos (1 linha por segundo) com TODAS as fontes, para conferir erros depois
-    var logBuf = [], logTicks = 0, lastFpsApp = '', lastFpsRaw = null;
+    var logBuf = [], logTicks = 0, lastFpsApp = '', lastFpsRaw = null, gpuEma = null;
     var sens = null; // leitura do LibreHardwareMonitor (null se indisponível)
     // a pílula usa só os sensores e o medidor do próprio CLEAN (nunca lê o Afterburner nem o RTSS)
     var ownMode = true;
@@ -73,6 +73,8 @@
         if(s.gpu_percent != null){ g = s.gpu_percent; gs = 'Windows (Gerenciador de Tarefas)'; }
         else if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores (ADL)'; }
         else { g = gpuUtilFromSmi; gs = 'nvidia-smi'; }
+        // média de ~2 s: uma leitura solta oscila demais e discorda de qualquer outra leitura solta de outro programa
+        if(g != null){ gpuEma = (gpuEma == null) ? g : gpuEma * 0.5 + g * 0.5; g = gpuEma; }
         $('cpuV').innerHTML = pct(cv);
         $('ramV').innerHTML = (s.ram_used_gb != null ? s.ram_used_gb.toFixed(1).replace('.',',') : '–') + '<span class="u">GB</span>';
         $('gpuV').innerHTML = g != null ? pct(g) : '–';
@@ -133,7 +135,8 @@
       pm.then(function(r){
         var now = Date.now(), app = '';
         lastFpsRaw = (r && r.fps != null) ? r.fps : null;
-        if(r && r.fps != null){ fpsLastGood = now; fpsSmooth = r.fps; app = r.app || 'PresentMon'; }
+        // FPS: média móvel de ~1,5 s sobre o valor do medidor (o FPS do jogo varia de segundo em segundo)
+        if(r && r.fps != null){ fpsLastGood = now; fpsSmooth = (fpsSmooth == null) ? r.fps : fpsSmooth * 0.7 + r.fps * 0.3; app = r.app || 'PresentMon'; }
         else if(adl != null){ fpsLastGood = now; fpsSmooth = adl; app = 'driver AMD'; }
         else if(now - fpsLastGood > 4000){ fpsSmooth = null; }
         // leituras que falham por instantes não derrubam o número: ele só vira "–" depois de 4 s sem quadros
