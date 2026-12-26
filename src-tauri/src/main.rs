@@ -890,6 +890,9 @@ async fn compute_system_stats(
 /// processo nenhum. Isso deixa GPU e disco tão rápidos quanto CPU/RAM.
 #[cfg(target_os = "windows")]
 struct PdhMonitor {
+    /// Última coleta e seus valores: vários chamadores (laço principal, pílula, painéis) dividem esta consulta.
+    last_at: Option<std::time::Instant>,
+    last_vals: Option<(Option<f64>, Option<f64>, Option<f64>, Option<f64>)>,
     query: isize,
     /// Disco: "% Idle Time" (disk_is_idle = true, atividade = 100 - idle) ou, se
     /// esse não existir nesse PC, "% Disk Time" (já é a atividade).
@@ -1033,6 +1036,8 @@ fn init_pdh_monitor() -> Option<PdhMonitor> {
         PdhCollectQueryData(query);
 
         Some(PdhMonitor {
+            last_at: None,
+            last_vals: None,
             query,
             disk_counter,
             disk_is_idle,
@@ -1127,6 +1132,29 @@ fn read_pdh_gpu(counter: isize) -> Option<f64> {
 /// devolve tudo None se a PDH nunca conseguiu iniciar nessa máquina.
 #[cfg(target_os = "windows")]
 fn read_pdh_metrics(
+    pdh_opt: &mut Option<PdhMonitor>,
+) -> (Option<f64>, Option<f64>, Option<f64>, Option<f64>) {
+    // Os contadores de utilização do Windows medem a média desde a ÚLTIMA coleta. Se dois chamadores coletam em
+    // instantes diferentes, cada um recebe a média de uma janela curta e aleatória (às vezes 0,1 s), que em jogo
+    // oscila muito e diverge do Gerenciador de Tarefas. Por isso só coleta de novo depois de ~1 s e, antes disso,
+    // devolve a última leitura.
+    if let Some(p) = pdh_opt.as_ref() {
+        if let (Some(t), Some(v)) = (p.last_at, p.last_vals) {
+            if t.elapsed() < std::time::Duration::from_millis(900) {
+                return v;
+            }
+        }
+    }
+    let vals = read_pdh_metrics_raw(pdh_opt);
+    if let Some(p) = pdh_opt.as_mut() {
+        p.last_at = Some(std::time::Instant::now());
+        p.last_vals = Some(vals);
+    }
+    vals
+}
+
+#[cfg(target_os = "windows")]
+fn read_pdh_metrics_raw(
     pdh_opt: &mut Option<PdhMonitor>,
 ) -> (Option<f64>, Option<f64>, Option<f64>, Option<f64>) {
     let pdh = match pdh_opt.as_mut() {
@@ -7756,6 +7784,8 @@ async fn power_status() -> Result<serde_json::Value, String> {
 // ===== Aba CPU: clock por núcleo em tempo real, teste de estresse e abrir links =====
 #[cfg(target_os = "windows")]
 struct CpuLive {
+    last_at: Option<std::time::Instant>,
+    last_json: Option<serde_json::Value>,
     query: isize,
     perf: isize,
     util: Option<isize>,
@@ -7807,7 +7837,7 @@ async fn cpu_live_start() -> Result<(), String> {
                 let utility = add(r"\Processor Information(*)\% Processor Utility");
                 let temp = add(r"\Thermal Zone Information(*)\Temperature");
                 PdhCollectQueryData(query);
-                *guard = Some(CpuLive { query, perf, util, utility, temp, base_mhz: read_base_cpu_mhz().unwrap_or(0.0) });
+                *guard = Some(CpuLive { last_at: None, last_json: None, query, perf, util, utility, temp, base_mhz: read_base_cpu_mhz().unwrap_or(0.0) });
             }
             Ok(())
         }
@@ -7846,6 +7876,12 @@ async fn cpu_live_sample() -> Result<serde_json::Value, String> {
         {
             let mut guard = CPU_LIVE.lock().unwrap();
             let s = guard.as_mut().ok_or_else(|| "A leitura da CPU não está ativa".to_string())?;
+            // a CPU também é lida por mais de uma tela: reaproveita a última leitura se ela tem menos de ~1 s
+            if let (Some(t), Some(v)) = (s.last_at, s.last_json.as_ref()) {
+                if t.elapsed() < std::time::Duration::from_millis(900) {
+                    return Ok(v.clone());
+                }
+            }
             unsafe {
                 if PdhCollectQueryData(s.query) != 0 {
                     return Err("Falha ao coletar os contadores da CPU".to_string());
@@ -7885,14 +7921,17 @@ async fn cpu_live_sample() -> Result<serde_json::Value, String> {
                 let v = read_pdh_array(c).into_iter().map(|(_, k)| k).fold(0.0f64, f64::max);
                 if v > 200.0 && v < 450.0 { Some(perf_round(v - 273.15, 0)) } else { None }
             });
-            Ok(serde_json::json!({
+            let out = serde_json::json!({
                 "base_mhz": base,
                 "freq_mhz": perf_round(base * total_perf / 100.0, 0),
                 "perf_pct": perf_round(total_perf, 0),
                 "util": perf_round(total_util.min(100.0), 0),
                 "cores": core_json,
                 "temp_c": temp_c
-            }))
+            });
+            s.last_at = Some(std::time::Instant::now());
+            s.last_json = Some(out.clone());
+            Ok(out)
         }
         #[cfg(not(target_os = "windows"))]
         {

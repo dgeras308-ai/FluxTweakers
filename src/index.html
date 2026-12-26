@@ -13143,6 +13143,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.140', date:'22/12/2026', items:[
+    '<b>CPU e GPU da pílula agora seguem o Gerenciador de Tarefas</b>: achei a causa das diferenças grandes. Os contadores do Windows calculam a média desde a última leitura, e o app lia esses contadores de mais de um lugar ao mesmo tempo (laço principal, pílula e painéis), cada um zerando a janela do outro. A pílula recebia médias de janelas curtas e aleatórias, que em jogo oscilam muito. Agora todas as telas dividem a mesma leitura de 1 segundo.' ] },
   { v:'1.1.139', date:'20/12/2026', items:[
     '<b>Números da pílula mais estáveis e mais perto de qualquer referência</b>: CPU, GPU e FPS agora mostram uma média de poucos segundos em vez de uma leitura solta. Em jogo esses valores mudam várias vezes por segundo, e uma leitura solta quase sempre discorda de outra leitura solta feita em outro instante.' ] },
   { v:'1.1.138', date:'19/12/2026', items:[
