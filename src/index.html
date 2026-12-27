@@ -3246,26 +3246,42 @@
   .bar #count{font-weight:600;font-size:13px}
   .bar #genBtn{border-radius:12px;padding:12px 26px;font-weight:700;transition:transform .15s,filter .15s}
   .bar #genBtn:hover{transform:translateY(-1px);filter:brightness(1.12)}
-  .ap-ov{position:fixed;inset:0;z-index:100000;background:rgba(4,5,7,.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:24px;animation:apIn .25s ease}
-  .ap-card{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;background:#111216;border:1px solid rgba(255,255,255,.09);border-radius:22px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
-  .ap-top{display:flex;align-items:center;gap:18px}.ap-top h3{margin:0;font-size:18px}.ap-top p{margin:5px 0 3px;font-size:13px;color:var(--text)}.ap-top small{color:var(--muted)}
-  .ap-ring{--p:0;flex:none;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#111216 61%,transparent 63%),conic-gradient(var(--accent) calc(var(--p)*1%),rgba(255,255,255,.08) 0);font:700 18px ui-monospace,Consolas,monospace}
-  .ap-bar{height:5px;border-radius:9px;background:rgba(255,255,255,.07);margin:18px 0 12px;overflow:hidden;flex:none}
-  .ap-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .35s ease}
-  .ap-list{overflow-y:auto;flex:1;min-height:0;max-height:300px;display:flex;flex-direction:column;gap:6px;padding-right:4px}
-  .ap-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid transparent;opacity:.45;transition:.25s;flex:none}
-  .ap-item div{flex:1;display:flex;flex-direction:column;min-width:0}.ap-item b{font-size:13px}.ap-item small,.ap-item em{font-size:11px;color:var(--muted);font-style:normal}
-  .ap-item>i{width:18px;height:18px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.18);box-sizing:border-box;display:grid;place-items:center;font:700 11px sans-serif;font-style:normal}
-  .ap-item.run{opacity:1;border-color:var(--accent);background:var(--accent-dim)}.ap-item.run>i{border-top-color:var(--accent);animation:apSpin .7s linear infinite}
-  .ap-item.ok,.ap-item.warn,.ap-item.man{opacity:1}
-  .ap-item.ok>i{border:0;background:#2fbf71;color:#06140c;animation:apPop .3s ease}.ap-item.ok>i::after{content:"✓"}
-  .ap-item.warn>i{border:0;background:#f0b43c;color:#1b1303}.ap-item.warn>i::after{content:"!"}
+  .ap-ov{position:fixed;inset:0;z-index:100000;background:radial-gradient(circle at 28% 45%,var(--accent-dim),transparent 55%),#06070a;display:flex;align-items:center;justify-content:center;padding:36px;animation:apIn .35s ease;overflow:hidden}
+  .ap-grid{position:absolute;inset:-60px;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(circle,#000 25%,transparent 70%);mask-image:radial-gradient(circle,#000 25%,transparent 70%);animation:apGrid 3s linear infinite}
+  .ap-wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;width:min(1080px,100%);height:min(640px,100%)}
+  .ap-left{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0}
+  .ap-core{position:relative;width:min(440px,100%,62vh);aspect-ratio:1}.ap-core canvas{width:100%;height:100%}
+  .ap-mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;align-content:center;flex-wrap:wrap}
+  .ap-mid b{font-size:58px;font-weight:800;letter-spacing:-2px;font-variant-numeric:tabular-nums}.ap-mid span{font-size:20px;color:var(--accent);margin:14px 0 0 3px}
+  .ap-mid small{width:100%;text-align:center;color:var(--muted);font:12px ui-monospace,Consolas,monospace}
+  .ap-left h3{margin:8px 0 6px;font-size:26px;letter-spacing:-.5px}.ap-left p{margin:0;color:var(--muted);font-size:14px;min-height:40px;animation:apUp .35s ease}
+  .ap-right{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0}
+  .ap-cats{display:flex;gap:8px;overflow-x:auto;flex:none;padding:3px 0 2px;scrollbar-width:none}
+  .ap-cat{position:relative;flex:1 0 108px;padding:10px 12px 13px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);overflow:hidden;transition:.3s}
+  .ap-cat span{display:block;font-size:11px;color:var(--muted);white-space:nowrap}.ap-cat em{font:700 17px ui-monospace,Consolas,monospace;font-style:normal}
+  .ap-cat i{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--accent);transition:width .5s ease}
+  .ap-cat.on{border-color:var(--accent);background:var(--accent-dim);transform:translateY(-2px)}.ap-cat.full i{background:#2fbf71}
+  .ap-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:60px 6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+  .ap-item{position:relative;overflow:hidden;flex:none;display:flex;align-items:center;gap:13px;padding:13px 15px;border-radius:15px;background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.05);opacity:.32;transform:scale(.965);transition:opacity .35s,transform .35s,border-color .35s,background .35s}
+  .ap-item div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ap-item b{font-size:13.5px}.ap-item small,.ap-item em{font-size:11px;color:var(--muted);font-style:normal}
+  .ap-item>i{width:22px;height:22px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.18);box-sizing:border-box;display:grid;place-items:center;font:700 12px sans-serif}
+  .ap-item.run{opacity:1;transform:scale(1);border-color:var(--accent);background:var(--accent-dim);box-shadow:0 12px 34px -14px var(--accent)}
+  .ap-item.run>i{border-color:transparent;border-top-color:var(--accent);border-right-color:var(--accent);animation:apSpin .6s linear infinite}
+  .ap-item.run::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.13) 50%,transparent 70%);animation:apSweep 1s linear infinite}
+  .ap-item.ok,.ap-item.warn,.ap-item.man{opacity:.85;transform:scale(1)}
+  .ap-item.ok>i{border:0;background:#2fbf71;color:#06140c;animation:apPop .4s cubic-bezier(.2,1.8,.4,1)}.ap-item.ok>i::after{content:"✓"}.ap-item.ok em{color:#2fbf71}
+  .ap-item.warn>i{border:0;background:#f0b43c;color:#1b1303;animation:apPop .4s}.ap-item.warn>i::after{content:"!"}.ap-item.warn em{color:#f0b43c}
   .ap-item.man>i{border-color:var(--accent)}
-  .ap-foot{display:flex;justify-content:flex-end;margin-top:14px;flex:none}
-  .ap-btn,.ap-open{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--text);border-radius:10px;padding:9px 18px;font:inherit;font-size:12.5px;cursor:pointer}
-  .ap-open{padding:4px 12px}.ap-card.done .ap-btn{background:var(--accent);border-color:var(--accent);color:#06101f;font-weight:700}
-  :root[data-color-theme="preto"] .ap-card.done .ap-btn{color:#000}
-  @keyframes apSpin{to{transform:rotate(360deg)}}@keyframes apPop{from{transform:scale(.3)}}@keyframes apIn{from{opacity:0}}
+  .ap-stats{display:flex;gap:10px;flex:none;align-items:stretch}
+  .ap-stats div{flex:1;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+  .ap-stats b{display:block;font:700 22px ui-monospace,Consolas,monospace}.ap-stats span{font-size:11px;color:var(--muted)}.ap-stats .ok b{color:#2fbf71}.ap-stats .warn b{color:#f0b43c}
+  .ap-btn,.ap-open{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--text);border-radius:14px;padding:0 24px;font:inherit;font-size:13px;cursor:pointer}
+  .ap-open{padding:4px 12px;border-radius:9px}.ap-ov.done .ap-btn{background:var(--accent);border-color:var(--accent);color:#06101f;font-weight:700;animation:apPop .5s cubic-bezier(.2,1.8,.4,1)}
+  .ap-ov.done .ap-list{opacity:1}.ap-ov.done h3{animation:apUp .6s ease}
+  :root[data-color-theme="preto"] .ap-ov.done .ap-btn{color:#000}
+  @media (max-width:860px){.ap-wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:100%;gap:14px}.ap-core{width:min(260px,34vh)}}
+  @keyframes apSpin{to{transform:rotate(360deg)}}@keyframes apPop{from{transform:scale(.2)}}@keyframes apIn{from{opacity:0}}
+  @keyframes apUp{from{opacity:.25;transform:translateY(8px)}}@keyframes apSweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}@keyframes apGrid{to{transform:translate(44px,44px)}}
 </style>
 </head>
 <body>
@@ -13271,6 +13287,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.144', date:'27/12/2026', items:[
+    '<b>Tela de otimização refeita</b>: tela cheia com reator animado, progresso por categoria, etapas ao vivo e final com ondas de luz.' ] },
   { v:'1.1.143', date:'26/12/2026', items:[
     '<b>Aba Sistema limpa</b>: saiu o painel colorido do topo e o item de reparo de arquivos (ele está na aba Reparos, opção 01). Ficaram só as opções.' ] },
   { v:'1.1.142', date:'26/12/2026', items:[
@@ -13971,33 +13989,109 @@ function itemLines(item){
   return item.cmd;
 }
 
+// reator em canvas: partículas entram no núcleo, 120 traços acendem com o progresso e a conclusão solta ondas
+function apReactor(cv){
+  const g = cv.getContext('2d'), S = 440, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = cv.height = S*dpr; g.scale(dpr, dpr);
+  const C = S/2, TAU = Math.PI*2;
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#4c8bf5';
+  const newP = () => ({ a:Math.random()*TAU, r:150+Math.random()*70, v:.5+Math.random()*1.1, s:.6+Math.random()*1.6 });
+  const parts = Array.from({length:110}, newP), waves = [];
+  let target = 0, shown = 0, done = false, t = 0, raf = 0;
+  const arc = (r, from, len, w, alpha, color) => { g.globalAlpha = alpha; g.strokeStyle = color || accent; g.lineWidth = w; g.beginPath(); g.arc(C, C, r, from, from+len); g.stroke(); };
+  function frame(){
+    t += .016; shown += (target-shown)*.07;
+    g.clearRect(0, 0, S, S); g.lineCap = 'round';
+    const glow = g.createRadialGradient(C, C, 20, C, C, 200);
+    glow.addColorStop(0, accent); glow.addColorStop(1, 'transparent');
+    g.globalAlpha = .13 + Math.sin(t*3)*.04 + (done ? .1 : 0); g.fillStyle = glow; g.fillRect(0, 0, S, S);
+    g.fillStyle = accent;
+    parts.forEach(p => {
+      p.r -= p.v * (done ? -2.4 : 1); p.a += .006;
+      if(!done && p.r < 92) Object.assign(p, newP(), { r:215 });
+      if(p.r > 225) return;
+      const x = C+Math.cos(p.a)*p.r, y = C+Math.sin(p.a)*p.r;
+      g.globalAlpha = Math.max(0, Math.min(.85, (225-p.r)/90));
+      g.beginPath(); g.arc(x, y, p.s, 0, TAU); g.fill();
+    });
+    for(let i=0; i<120; i++){
+      const on = i/120 < shown, an = -Math.PI/2 + i/120*TAU, r2 = 150 + (on ? 14 + Math.max(0, Math.sin(t*5 - i*.22))*6 : 9);
+      g.globalAlpha = on ? 1 : .14; g.strokeStyle = on ? accent : '#fff'; g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(C+Math.cos(an)*150, C+Math.sin(an)*150); g.lineTo(C+Math.cos(an)*r2, C+Math.sin(an)*r2); g.stroke();
+    }
+    const spin = done ? .25 : 1;
+    arc(134, t*1.4*spin, 1.5, 3, .9); arc(134, t*1.4*spin + Math.PI, 1.5, 3, .9);
+    arc(120, -t*2.2*spin, .7, 1.5, .55, '#fff'); arc(120, -t*2.2*spin + 2.6, 2.1, 1.5, .2, '#fff');
+    arc(106, t*.8*spin, 5, 1, .25);
+    arc(92, -Math.PI/2, TAU*shown, 7, 1);
+    arc(92, 0, TAU, 7, .08, '#fff');
+    for(let i=waves.length-1; i>=0; i--){
+      const w = waves[i]; w.r += 3.4; w.o -= .014;
+      if(w.o <= 0){ waves.splice(i,1); continue; }
+      if(w.r > 0) arc(w.r, 0, TAU, 2, w.o);
+    }
+    if(cv.isConnected) raf = requestAnimationFrame(frame);
+  }
+  frame();
+  return {
+    set(v){ target = v; },
+    pulse(){ waves.push({ r:95, o:.45 }); },
+    finish(){ done = true; waves.push({ r:95, o:1 }, { r:55, o:.9 }, { r:15, o:.8 }); parts.forEach(p => { p.r = 95+Math.random()*25; p.v = .7+Math.random()*1.8; }); },
+    stop(){ cancelAnimationFrame(raf); }
+  };
+}
+
 async function runApplySteps(steps){
   if(OC_FLOW_BUSY) return;
   OC_FLOW_BUSY = true;
+  const cats = [...new Set(steps.map(s => s.cat))];
   const ov = document.createElement('div');
   ov.className = 'ap-ov';
-  ov.innerHTML = `<div class="ap-card">
-    <div class="ap-top">
-      <div class="ap-ring"><span>0%</span></div>
-      <div><h3>Otimizando seu PC</h3><p class="ap-now">Preparando...</p><small class="ap-count">0 de ${steps.length}</small></div>
-    </div>
-    <div class="ap-bar"><i></i></div>
-    <div class="ap-list">${steps.map(s=>`<div class="ap-item"><i></i><div><b>${gmEsc(s.title)}</b><small>${gmEsc(s.cat)}</small></div><em>na fila</em></div>`).join('')}</div>
-    <div class="ap-foot"><button type="button" class="ap-btn">Parar</button></div>
-  </div>`;
+  ov.innerHTML = `
+    <div class="ap-grid"></div>
+    <div class="ap-wrap">
+      <section class="ap-left">
+        <div class="ap-core"><canvas></canvas><div class="ap-mid"><b>0</b><span>%</span><small>00:00</small></div></div>
+        <h3>Otimizando seu PC</h3>
+        <p class="ap-now">Preparando...</p>
+      </section>
+      <section class="ap-right">
+        <div class="ap-cats">${cats.map(c=>`<div class="ap-cat" data-c="${gmEsc(c)}"><span>${gmEsc(c)}</span><em>0/${steps.filter(s=>s.cat===c).length}</em><i></i></div>`).join('')}</div>
+        <div class="ap-list">${steps.map((s,i)=>`<div class="ap-item"><i></i><div><b>${gmEsc(s.title)}</b><small>${gmEsc(s.cat)} · etapa ${i+1}</small></div><em>na fila</em></div>`).join('')}</div>
+        <div class="ap-stats">
+          <div class="ok"><b>0</b><span>aplicados</span></div>
+          <div class="warn"><b>0</b><span>com aviso</span></div>
+          <div class="left"><b>${steps.length}</b><span>restantes</span></div>
+          <button type="button" class="ap-btn">Parar</button>
+        </div>
+      </section>
+    </div>`;
   document.body.appendChild(ov);
   const q = s => ov.querySelector(s);
-  const rows = ov.querySelectorAll('.ap-item'), btn = q('.ap-btn');
-  let stop = false, finished = false, ok = 0, warn = 0, manual = 0;
-  btn.onclick = ()=>{
-    if(finished){ ov.remove(); return; }
-    stop = true; btn.disabled = true; btn.textContent = 'Parando depois desta etapa...';
+  const fx = apReactor(q('canvas'));
+  const rows = ov.querySelectorAll('.ap-item'), btn = q('.ap-btn'), cards = [...ov.querySelectorAll('.ap-cat')];
+  let stop = false, finished = false, ok = 0, warn = 0, manual = 0, shownPct = 0;
+  const T0 = Date.now();
+  const clock = setInterval(()=>{ const s = Math.floor((Date.now()-T0)/1000); q('.ap-mid small').textContent = String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }, 250);
+  const countTo = to => {
+    const from = shownPct, t0 = performance.now(); shownPct = to;
+    const tick = t => { const k = Math.min((t-t0)/450, 1); q('.ap-mid b').textContent = Math.round(from+(to-from)*k); if(k<1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
   };
+  btn.onclick = ()=>{
+    if(finished){ fx.stop(); ov.remove(); return; }
+    stop = true; btn.disabled = true; btn.textContent = 'Parando...';
+  };
+  await gmSleep(700);
   for(let i=0; i<steps.length && !stop; i++){
     const s = steps[i], row = rows[i], em = row.querySelector('em');
+    const card = cards.find(c => c.dataset.c === s.cat);
+    cards.forEach(c => c.classList.toggle('on', c === card));
+    const rail = q('.ap-cats'); rail.scrollTo({ left: card.offsetLeft - rail.offsetLeft - (rail.clientWidth - card.offsetWidth)/2, behavior:'smooth' });
     row.classList.add('run'); em.textContent = 'aplicando';
-    q('.ap-now').textContent = s.title;
-    row.scrollIntoView({ block:'nearest', behavior:'smooth' });
+    const now = q('.ap-now'); now.textContent = s.title; now.style.animation = 'none'; void now.offsetWidth; now.style.animation = '';
+    const list = q('.ap-list'); list.scrollTo({ top: row.offsetTop - list.offsetTop - (list.clientHeight - row.offsetHeight)/2, behavior:'smooth' });
+    const t0 = Date.now();
     if(s.link){
       manual++; row.classList.replace('run','man'); em.textContent = '';
       const open = document.createElement('button');
@@ -14005,7 +14099,6 @@ async function runApplySteps(steps){
       open.onclick = ()=>saveOrRunScript('@echo off\r\n' + s.cmd, 'abrir.bat');
       em.appendChild(open);
     } else {
-      const t0 = Date.now();
       try{
         if(!window.dgerasRunScriptWait || !window.__TAURI__) throw 'Só funciona no app instalado';
         await window.dgerasRunScriptWait('@echo off\r\nchcp 65001 >nul\r\n' + s.cmd);
@@ -14014,20 +14107,29 @@ async function runApplySteps(steps){
         warn++; row.classList.replace('run','warn'); em.textContent = 'com aviso';
         row.title = String(err);
       }
-      const wait = 350 - (Date.now()-t0);
-      if(wait > 0) await gmSleep(wait);
     }
-    const p = Math.round((i+1)/steps.length*100);
-    q('.ap-bar i').style.width = p+'%';
-    q('.ap-ring').style.setProperty('--p', p);
-    q('.ap-ring span').textContent = p+'%';
-    q('.ap-count').textContent = `${i+1} de ${steps.length}`;
+    const wait = 650 - (Date.now()-t0);
+    if(wait > 0) await gmSleep(wait);
+    const mine = steps.map((x,k)=>({x,k})).filter(o => o.x.cat === s.cat);
+    const n = mine.filter(o => o.k <= i).length;
+    card.querySelector('em').textContent = `${n}/${mine.length}`;
+    card.querySelector('i').style.width = (n/mine.length*100)+'%';
+    card.classList.toggle('full', n === mine.length);
+    q('.ap-stats .ok b').textContent = ok;
+    q('.ap-stats .warn b').textContent = warn;
+    q('.ap-stats .left b').textContent = steps.length-i-1;
+    fx.set((i+1)/steps.length); fx.pulse();
+    countTo(Math.round((i+1)/steps.length*100));
   }
+  await gmSleep(500);
+  clearInterval(clock);
   finished = true; OC_FLOW_BUSY = false;
-  q('.ap-card').classList.add('done');
-  q('h3').textContent = stop ? 'Otimização interrompida' : 'Otimização concluída';
+  ov.classList.add('done');
+  cards.forEach(c => c.classList.remove('on'));
+  if(!stop) fx.finish();
+  q('h3').textContent = stop ? 'Otimização interrompida' : 'PC otimizado';
   q('.ap-now').textContent = [`${ok} aplicado(s)`, warn ? `${warn} com aviso` : '', manual ? `${manual} para abrir manualmente` : '', 'reinicie o PC para valer tudo'].filter(Boolean).join(' · ');
-  btn.disabled = false; btn.textContent = 'Fechar';
+  btn.disabled = false; btn.textContent = 'Concluir';
   if(ok){
     pushDgerasHistory({ type:'optimize', label:`${ok} ajuste(s) aplicados` });
     renderRestoreWidget();
