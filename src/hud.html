@@ -1,4 +1,27 @@
 <!doctype html>
+<!-- Painel do overlay adaptado do Reset Explode.
+MIT License
+
+Copyright (c) 2026 Gustavo (GustavoReset)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
 <html lang="pt-br">
 <head>
 <meta charset="utf-8">
@@ -24,10 +47,25 @@
   .s[hidden]{display:none;}
   .u{color:rgba(255,255,255,.45);font-size:.82em;margin-left:1px;font-weight:600;}
   .hot{color:#ff6b75 !important;}
+  .box{display:none;box-sizing:border-box;width:232px;padding:10px 13px;border-radius:6px;background:rgba(0,0,0,.8);border:1px solid rgba(255,255,255,.2);color:#f5f5f5;font:12px/1.55 "Cascadia Mono",Consolas,monospace;}
+  body.panel .pill{display:none;} body.panel .box{display:block;}
+  body.panel #row{align-items:flex-start;}
+  .box b{font-size:24px;} .box i{font-style:normal;color:#8c8c8c;} .box canvas{display:block;width:190px;height:30px;margin:6px 0 4px;}
+  .box .l{display:grid;grid-template-columns:44px 1fr;white-space:nowrap;} .box .g{color:#6a6a6a;font-size:10px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 </style>
 </head>
 <body>
 <div id="row">
+  <div class="box">
+    <div><b id="pFps">—</b><i> FPS</i> &nbsp;<i id="pFt"></i></div>
+    <i id="pLow">aguardando jogo</i>
+    <canvas id="pGraph" width="190" height="30"></canvas>
+    <div class="l"><i>GPU</i><span id="pGpu">–</span></div>
+    <div class="l" id="pVramRow" hidden><i>VRAM</i><span id="pVram"></span></div>
+    <div class="l"><i>CPU</i><span id="pCpu">–</span></div>
+    <div class="l"><i>RAM</i><span id="pRam">–</span></div>
+    <div class="g" id="pGame"></div>
+  </div>
   <div class="pill">
     <div class="seg cpu"><span class="k">CPU</span><span class="v" id="cpuV">–</span><span class="s" id="cpuT" hidden></span><span class="s" id="cpuW" hidden></span></div>
     <div class="seg gpu" id="gpuSeg"><span class="k">GPU</span><span class="v" id="gpuV">–</span><span class="s" id="gpuT" hidden></span><span class="s" id="gpuW" hidden></span></div>
@@ -53,6 +91,36 @@
       var r = $('row'); r.className = /left/.test(p) ? 'left' : (/right/.test(p) ? 'right' : '');
     }
     align(); window.addEventListener('storage', align); setInterval(align, 2000);
+
+    // estilo (pílula ou painel) e, a cada 1,5 s, segue o monitor do jogo e volta para o topo
+    var last = null, vramMb = null;
+    function ls(k, d){ try{ return localStorage.getItem(k) || d; }catch(e){ return d; } }
+    function keep(){
+      var st = ls('fx_hud_style', 'pill');
+      document.body.classList.toggle('panel', st === 'panel');
+      inv('hud_keep', { pos: ls('fx_hud_pos', 'top-center'), style: st }).catch(function(){});
+    }
+    keep(); window.addEventListener('storage', keep); setInterval(keep, 1500);
+    function text(ids){ return ids.map(function(i){ var e = $(i); return e.hidden ? '' : e.textContent; }).filter(function(t){ return t && t !== '–'; }).join('  ') || '–'; }
+    function drawPanel(){
+      $('pFps').textContent = $('fpsV').textContent === '–' ? '—' : $('fpsV').textContent;
+      $('pFt').textContent = last ? last.frametime.toFixed(1) + ' ms' : '';
+      $('pLow').textContent = last ? (last.low1 ? '1% low ' + last.low1 : '1% low —') : 'aguardando jogo';
+      $('pGame').textContent = last ? last.app : '';
+      $('pGpu').textContent = text(['gpuV','gpuT','gpuW']);
+      $('pCpu').textContent = text(['cpuV','cpuT','cpuW']);
+      $('pRam').textContent = text(['ramV']);
+      $('pVramRow').hidden = vramMb == null;
+      if(vramMb != null) $('pVram').textContent = (vramMb/1024).toFixed(1).replace('.', ',') + ' GB';
+      var g = $('pGraph').getContext('2d'), ft = (last && last.ft) || [];
+      g.clearRect(0,0,190,30); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0,29,190,1);
+      if(ft.length < 2) return;
+      var avg = ft.reduce(function(a,b){ return a+b; },0)/ft.length, max = Math.max(Math.max.apply(null, ft), avg*2);
+      g.beginPath(); g.strokeStyle = '#fff';
+      ft.forEach(function(v,i){ var x = i*190/(ft.length-1), y = 29 - 28*Math.min(1, v/max); if(i) g.lineTo(x,y); else g.moveTo(x,y); });
+      g.stroke();
+    }
+    setInterval(drawPanel, 500);
 
     var gpuUtilFromSmi = null, cpuUtil = null, cpuHist = [], cpuClassic = null;
     // registro silencioso de 5 minutos (1 linha por segundo) com TODAS as fontes, para conferir erros depois
@@ -135,6 +203,7 @@
       pm.then(function(r){
         var now = Date.now(), app = '';
         lastFpsRaw = (r && r.fps != null) ? r.fps : null;
+        last = (r && r.fps != null) ? r : null;
         // FPS: média móvel de ~1,5 s sobre o valor do medidor (o FPS do jogo varia de segundo em segundo)
         if(r && r.fps != null){ fpsLastGood = now; fpsSmooth = (fpsSmooth == null) ? r.fps : fpsSmooth * 0.7 + r.fps * 0.3; app = r.app || 'PresentMon'; }
         else if(adl != null){ fpsLastGood = now; fpsSmooth = adl; app = 'driver AMD'; }
@@ -153,6 +222,7 @@
     function gpuTick(){
       if(smiBusy) return; smiBusy = true;
       inv('gpu_telemetry').then(function(r){
+        vramMb = r && r.vram_mb != null ? r.vram_mb : null;
         if(has('gpu_temp') || has('gpu_power')){
           var gt = has('gpu_temp') ? sens.gpu_temp : null;
           var gw = has('gpu_power') ? sens.gpu_power : null;

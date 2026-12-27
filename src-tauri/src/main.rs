@@ -5245,7 +5245,7 @@ const HUD_H: f64 = 44.0;
 
 /// Cria (se preciso), posiciona e mostra a pílula. `pos`: top-center, top-left, top-right ou bottom-center.
 #[tauri::command]
-async fn hud_show(app: tauri::AppHandle, pos: String) -> Result<bool, String> {
+async fn hud_show(app: tauri::AppHandle, pos: String, style: Option<String>) -> Result<bool, String> {
     let win = match app.get_webview_window(HUD_LABEL) {
         Some(w) => w,
         None => tauri::WebviewWindowBuilder::new(&app, HUD_LABEL, tauri::WebviewUrl::App("hud.html".into()))
@@ -5263,18 +5263,68 @@ async fn hud_show(app: tauri::AppHandle, pos: String) -> Result<bool, String> {
             .build()
             .map_err(|e| format!("Não consegui criar o overlay: {e}"))?,
     };
-    let mon = win
+    hud_place(&win, &pos, style.as_deref())?;
+    win.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
+    win.set_always_on_top(true).map_err(|e| e.to_string())?;
+    win.show().map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+// Seguir o monitor do jogo e voltar para o topo: adaptado do Reset Explode (MIT, (c) 2026 Gustavo).
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct HudMonitorInfo {
+    size: u32,
+    monitor: [i32; 4],
+    work: [i32; 4],
+    flags: u32,
+}
+
+#[cfg(target_os = "windows")]
+#[link(name = "user32")]
+extern "system" {
+    fn MonitorFromWindow(hwnd: isize, flags: u32) -> isize;
+    fn GetMonitorInfoW(monitor: isize, info: *mut HudMonitorInfo) -> i32;
+    fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+}
+
+/// Monitor onde estava o último programa em foco (que não seja o CLEAN).
+static HUD_MONITOR: Mutex<Option<[i32; 4]>> = Mutex::new(None);
+
+fn hud_game_monitor() -> Option<[i32; 4]> {
+    let mut last = HUD_MONITOR.lock().ok()?;
+    #[cfg(target_os = "windows")]
+    {
+        let pid = pm_foreground_pid();
+        if pid != 0 && pid != std::process::id() {
+            let mut info = HudMonitorInfo { size: std::mem::size_of::<HudMonitorInfo>() as u32, ..Default::default() };
+            let ok = unsafe { GetMonitorInfoW(MonitorFromWindow(GetForegroundWindow(), 2), &mut info) };
+            if ok != 0 {
+                *last = Some(info.monitor);
+            }
+        }
+    }
+    *last
+}
+
+/// Tamanho e posição conforme o estilo (pílula ou painel), no monitor do jogo, sempre no topo.
+fn hud_place(win: &tauri::WebviewWindow, pos: &str, style: Option<&str>) -> Result<(), String> {
+    let primary = win
         .primary_monitor()
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "Não achei o monitor principal".to_string())?;
+    let mon = hud_game_monitor()
+        .and_then(|r| {
+            win.available_monitors().ok()?.into_iter().find(|m| m.position().x == r[0] && m.position().y == r[1])
+        })
+        .unwrap_or(primary);
     let scale = mon.scale_factor();
-    let w = (HUD_W * scale) as i32;
-    let h = (HUD_H * scale) as i32;
+    let (lw, lh) = if style == Some("panel") { (240.0, 270.0) } else { (HUD_W, HUD_H) };
+    let w = (lw * scale) as i32;
+    let h = (lh * scale) as i32;
     let margin = (14.0 * scale) as i32;
-    let mon_x = mon.position().x;
-    let mon_y = mon.position().y;
-    let mon_w = mon.size().width as i32;
-    let mon_h = mon.size().height as i32;
+    let (mon_x, mon_y) = (mon.position().x, mon.position().y);
+    let (mon_w, mon_h) = (mon.size().width as i32, mon.size().height as i32);
     let x = if pos.ends_with("left") {
         mon_x + margin
     } else if pos.ends_with("right") {
@@ -5283,11 +5333,23 @@ async fn hud_show(app: tauri::AppHandle, pos: String) -> Result<bool, String> {
         mon_x + (mon_w - w) / 2
     };
     let y = if pos.starts_with("bottom") { mon_y + mon_h - h - (48.0 * scale) as i32 } else { mon_y + margin };
+    win.set_size(tauri::PhysicalSize::new(w as u32, h as u32)).map_err(|e| e.to_string())?;
     win.set_position(tauri::PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
-    win.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
-    win.set_always_on_top(true).map_err(|e| e.to_string())?;
-    win.show().map_err(|e| e.to_string())?;
-    Ok(true)
+    #[cfg(target_os = "windows")]
+    if let Ok(hwnd) = win.hwnd() {
+        // HWND_TOPMOST sem mover, redimensionar nem tirar o foco do jogo
+        unsafe { SetWindowPos(hwnd.0 as isize, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10) };
+    }
+    Ok(())
+}
+
+/// Chamado pelo próprio overlay: só reposiciona se ele ainda existir.
+#[tauri::command]
+async fn hud_keep(app: tauri::AppHandle, pos: String, style: Option<String>) -> Result<(), String> {
+    match app.get_webview_window(HUD_LABEL) {
+        Some(win) => hud_place(&win, &pos, style.as_deref()),
+        None => Ok(()),
+    }
 }
 
 #[tauri::command]
@@ -5655,11 +5717,11 @@ fn pm_start() -> Result<bool, String> {
                                 if let Some(map) = f.as_mut() {
                                     let entry = map.entry(key).or_insert_with(|| (cols[c.a].to_string(), std::collections::VecDeque::new()));
                                     entry.1.push_back((now, ms));
-                                    while entry.1.len() > 600 {
+                                    while entry.1.len() > 2400 {
                                         entry.1.pop_front();
                                     }
                                     while let Some(front) = entry.1.front() {
-                                        if now.saturating_duration_since(front.0).as_millis() > 4000 {
+                                        if now.saturating_duration_since(front.0).as_millis() > 10_000 {
                                             entry.1.pop_front();
                                         } else {
                                             break;
@@ -6225,6 +6287,26 @@ fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
     None
 }
 
+/// Últimos tempos de quadro (para o gráfico) e o 1% low dos últimos 10 s do programa `name`.
+fn pm_detail(name: &str) -> (Vec<f64>, Option<f64>) {
+    let mut all: Vec<f64> = Vec::new();
+    if let Ok(g) = PM_FRAMES.lock() {
+        if let Some(map) = g.as_ref() {
+            if let Some((_, dq)) = map.values().filter(|(n, _)| n.as_str() == name).max_by_key(|(_, d)| d.len()) {
+                all = dq.iter().map(|x| x.1).collect();
+            }
+        }
+    }
+    let recent: Vec<f64> = all.iter().skip(all.len().saturating_sub(120)).copied().collect();
+    if all.len() < 100 {
+        return (recent, None);
+    }
+    all.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+    let n = (all.len() / 100).max(1);
+    let avg = all.iter().take(n).sum::<f64>() / n as f64;
+    (recent, Some((1000.0 / avg).round()))
+}
+
 /// FPS atual medido pelo PresentMon embutido.
 #[tauri::command]
 async fn hud_fps(own: Option<bool>) -> serde_json::Value {
@@ -6232,7 +6314,10 @@ async fn hud_fps(own: Option<bool>) -> serde_json::Value {
     let _ = own;
     let fg = pm_foreground_pid();
     match pm_best_fps(fg) {
-        Some((f, n)) => serde_json::json!({ "fps": f.round(), "app": n }),
+        Some((f, n)) => {
+            let (ft, low1) = pm_detail(&n);
+            serde_json::json!({ "fps": f.round(), "app": n, "frametime": 1000.0 / f, "low1": low1, "ft": ft })
+        }
         None => serde_json::Value::Null,
     }
 }
@@ -9045,7 +9130,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![run_repair, hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, hud_sensors_info, hud_cpu_classic, hud_fullscreen_state, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![run_repair, hud_keep, hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, hud_sensors_info, hud_cpu_classic, hud_fullscreen_state, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));

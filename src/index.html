@@ -6088,6 +6088,10 @@ fpsPanel.innerHTML = `
         <button type="button" class="pf-btn" id="hudCmpCopy" style="margin-top:10px">Copiar texto</button>
         <button type="button" class="pf-btn" id="hudLogCopy" style="margin-top:10px">Copiar o último teste (5 min)</button>
       </details>
+      <div class="hud-pos" id="hudStyle">
+        <button type="button" data-style="pill">Pílula</button>
+        <button type="button" data-style="panel">Painel completo</button>
+      </div>
       <div class="hud-pos" id="hudPos">
         <button type="button" data-pos="top-center">Topo centro</button>
         <button type="button" data-pos="top-left">Topo esquerda</button>
@@ -13246,19 +13250,21 @@ document.addEventListener('mousemove', (e)=>{
     const fullMsg = msg;
     n.textContent = fullMsg; n.style.color = e ? '#f2555f' : ''; n.hidden = !fullMsg; }
     document.querySelectorAll('#hudPos button').forEach(x=>x.classList.toggle('on', x.dataset.pos===getPos()));
+    document.querySelectorAll('#hudStyle button').forEach(x=>x.classList.toggle('on', x.dataset.style===getStyle()));
   }
   async function status(){ try{ return !!(await T().invoke('hud_status')); }catch(e){ return false; } }
-  async function turnOn(){ await T().invoke('hud_show',{ pos:getPos() }); setLs(ON_KEY,'1'); }
+  const getStyle = ()=>{ try{ return localStorage.getItem('fx_hud_style') || 'pill'; }catch(e){ return 'pill'; } };
+  async function turnOn(){ await T().invoke('hud_show',{ pos:getPos(), style:getStyle() }); setLs(ON_KEY,'1'); }
   async function turnOff(){ await T().invoke('hud_close'); setLs(ON_KEY,'0'); }
   document.addEventListener('click', async (e)=>{
     const btn = e.target.closest && e.target.closest('#hudBtn');
-    const chip = e.target.closest && e.target.closest('#hudPos button');
+    const chip = e.target.closest && e.target.closest('#hudPos button, #hudStyle button');
     if(!btn && !chip) return;
     if(!T()){ if(typeof showToast==='function') showToast('O overlay só funciona no app instalado.', 'error'); return; }
     try{
       if(chip){
-        setLs(POS_KEY, chip.dataset.pos);
-        if(await status()) await T().invoke('hud_show',{ pos:getPos() });
+        if(chip.dataset.style) setLs('fx_hud_style', chip.dataset.style); else setLs(POS_KEY, chip.dataset.pos);
+        if(await status()) await T().invoke('hud_show',{ pos:getPos(), style:getStyle() });
       } else if(await status()){ await turnOff(); } else { await turnOn(); }
     }catch(err){ if(typeof showToast==='function') showToast(String(err), 'error'); }
     paint(await status());
@@ -13365,6 +13371,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.147', date:'27/12/2026', items:[
+    '<b>Overlay</b>: além da pílula, novo <b>Painel completo</b> com frametime, 1% low e gráfico. O overlay agora segue o monitor do jogo. Painel adaptado do Reset Explode (licença MIT, © 2026 Gustavo).' ] },
   { v:'1.1.146', date:'27/12/2026', items:[
     '<b>Configurações dos jogos</b>: nova grade com capa e botão pra mudar as configs, painel do jogo redesenhado e mais endereços de reserva pras capas (CS2).' ] },
   { v:'1.1.145', date:'27/12/2026', items:[
