@@ -8942,11 +8942,11 @@ function gamePresetScript(exePath, preset){
   } else if(preset === 'quality'){
     lines.push(`reg delete "${ifeoKey}" /v CpuPriorityClass /f`);
     lines.push(`reg add "${gpuKey}" /v "${exePath}" /t REG_SZ /d "GpuPreference=1;" /f`);
-    lines.push(`reg delete "${fsoKey}" /v "${exePath}" /f`);
+    lines.push(`reg delete "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers" /v "${exePath}" /f`);
   } else {
     lines.push(`reg delete "${ifeoKey}" /v CpuPriorityClass /f`);
     lines.push(`reg delete "${gpuKey}" /v "${exePath}" /f`);
-    lines.push(`reg delete "${fsoKey}" /v "${exePath}" /f`);
+    lines.push(`reg delete "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers" /v "${exePath}" /f`);
   }
   return lines.map(l => l + ' 2>nul').join('\n');
 }
@@ -13388,6 +13388,7 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.151', date:'27/12/2026', items:[ 'Correção nos presets dos jogos.' ] },
   { v:'1.1.150', date:'27/12/2026', items:[
     '<b>Overlay em tela cheia automático</b>: ao ligar, o CLEAN libera a tela cheia sozinho e não desliga mais essa opção nos jogos. Se o jogo já estava aberto, reabra.' ] },
   { v:'1.1.149', date:'27/12/2026', items:[
