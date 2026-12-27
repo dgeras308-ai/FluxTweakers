@@ -5344,10 +5344,6 @@ reg add "%%i" /v TcpDelAckTicks /t REG_DWORD /d 0 /f
 bcdedit /set disabledynamictick yes
 bcdedit /deletevalue useplatformclock
 bcdedit /set tscsyncpolicy Enhanced` },
-    { id:"sys_health", group:"Manutenção", title:"Verificar e reparar arquivos do sistema", desc:"Roda DISM (CheckHealth/ScanHealth) e SFC — pode demorar alguns minutos.",
-      cmd:`DISM /Online /Cleanup-Image /CheckHealth
-DISM /Online /Cleanup-Image /ScanHealth
-sfc /scannow` },
     { id:"sys_uiresponsiveness", group:"Resposta da Interface", title:"Acelerar menus e encerramento de apps travados", desc:"Reduz o delay dos menus e os tempos de espera do Windows antes de considerar um app/serviço travado.",
       cmd:`reg add "HKCU\\Control Panel\\Desktop" /v AutoEndTasks /t REG_SZ /d "1" /f
 reg add "HKCU\\Control Panel\\Desktop" /v HungAppTimeout /t REG_SZ /d "1000" /f
@@ -11903,7 +11899,6 @@ function renderPanel(catId){
     </div>`;
   }
 
-  if(catId === 'system'){ html += '<div class="sx" id="sxHub"></div>'; }
 
   if(catId === 'cpu'){ html += '<div class="sec-title">Monitor e overclock</div><div class="cph" id="cpuHub"></div><div class="sec-title">Ajustes do Windows</div>'; }
 
@@ -13276,6 +13271,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.143', date:'26/12/2026', items:[
+    '<b>Aba Sistema limpa</b>: saiu o painel colorido do topo e o item de reparo de arquivos (ele está na aba Reparos, opção 01). Ficaram só as opções.' ] },
   { v:'1.1.142', date:'26/12/2026', items:[
     '<b>Aplicar otimizações de cara nova</b>: cada ajuste é aplicado um por vez, sem abrir janela, com progresso e resultado de cada etapa. Itens que abrem site ou tela do Windows agora esperam você clicar em Abrir.' ] },
   { v:'1.1.141', date:'26/12/2026', items:[
