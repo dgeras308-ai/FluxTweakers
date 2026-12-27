@@ -3317,6 +3317,9 @@
   .gm-an .gm-seg{min-width:min(460px,100%)}.gm-an .gm-seg button{padding:14px 10px;border-radius:13px;font-size:14px}
   .gm-an .gm-rec-table{grid-template-columns:1fr}.gm-an .gm-rec-row{padding:13px 16px;font-size:13px}
   .gm-an .gm-an-actions .gm-btn{padding:13px 22px;border-radius:13px}
+
+  .gc.art::before{content:"";position:absolute;inset:-18px;background:var(--bg) center/cover;filter:blur(16px) brightness(.55)}
+  .gc.art img{object-fit:contain}.gc.art b{display:none}
 </style>
 </head>
 <body>
@@ -8951,7 +8954,7 @@ function gamePresetScript(exePath, preset){
   return lines.map(l => l + ' 2>nul').join('\n');
 }
 const PRESET_LABELS = {
-  performance: { label:'Desempenho', title:'CPU em prioridade Alta + GPU dedicada + desativa otimizações de tela cheia' },
+  performance: { label:'Desempenho', title:'CPU em prioridade Alta + GPU dedicada' },
   balanced: { label:'Equilibrado', title:'Restaura tudo pro padrão do Windows decidir sozinho' },
   quality: { label:'Qualidade', title:'Usa a GPU mais eficiente (menos calor/consumo) e prioridade normal de CPU' },
 };
@@ -9174,18 +9177,56 @@ function gmLibrary(){
 const gmEntry = () => gmLibrary().find(e => e.key === GM.sel) || null;
 
 // capa do jogo: arquivo local ou Steam; sem imagem fica o nome sobre um fundo colorido
+const GC_LOW = /(fortnite\.jpg|roblox\.png|fivem\.png)$/;   // arquivos locais pequenos: só como reserva
+const GC_BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 function gameCoverHTML(title, src, fallbackImg){
   let n = 0; for(let i=0;i<title.length;i++) n = (n*31 + title.charCodeAt(i)) >>> 0;
-  const logo = /fivem|roblox|mta/i.test(title);
-  const img = src || fallbackImg || '';
-  return `<span class="gc${logo || (!src && img) ? ' logo' : ''}" style="--h:${n%360}"><b>${gmEsc(title)}</b>${img ? `<img src="${gmEsc(img)}" alt="" onerror="gameCoverError(this)">` : ''}</span>`;
+  let local = fallbackImg || '';
+  if(src && GC_LOW.test(src)){ local = src; src = ''; }
+  const logo = src && /mta/i.test(title);
+  const img = src
+    ? `<img src="${gmEsc(src)}" data-title="${gmEsc(title)}" data-local="${gmEsc(local)}" alt="" onerror="gameCoverError(this)">`
+    : `<img src="${GC_BLANK}" data-title="${gmEsc(title)}" data-local="${gmEsc(local)}" alt="" onload="gameCoverWiki(this)">`;
+  return `<span class="gc${logo ? ' logo' : ''}" style="--h:${n%360}"><b>${gmEsc(title)}</b>${img}</span>`;
 }
 function gameCoverError(img){
   const id = (img.getAttribute('src').match(/\/apps\/(\d+)\//) || [])[1];
   const n = Number(img.dataset.try || 0);
   const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/`;
-  const alt = id ? [base+'header.jpg', `https://cdn.akamai.steamstatic.com/steam/apps/${id}/header.jpg`, base+'capsule_616x353.jpg', base+'library_hero.jpg'] : [];
-  if(n < alt.length){ img.dataset.try = n+1; img.src = alt[n]; } else img.remove();
+  const alt = id ? [`https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`, base+'header.jpg', base+'capsule_616x353.jpg'] : [];
+  if(n < alt.length){ img.dataset.try = n+1; img.src = alt[n]; } else gameCoverWiki(img);
+}
+// jogos fora da Steam: arte da página do jogo na Wikipédia, guardada para as próximas vezes
+const GC_WIKI = {};
+async function gameCoverWiki(img){
+  img.onload = null; img.onerror = null;
+  const title = (img.dataset.title || '').replace(/\(.*?\)|Legacy|Enhanced/gi, '').trim();
+  const key = 'fx_gc_' + title.toLowerCase();
+  let url = '';
+  try{ url = localStorage.getItem(key) || ''; }catch(e){}
+  if(!url && title){
+    try{
+      GC_WIKI[key] = GC_WIKI[key] || fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=1280&pilicense=any&titles=' + encodeURIComponent(title)).then(r=>r.json());
+      const data = await GC_WIKI[key];
+      url = Object.values(data.query.pages)[0]?.thumbnail?.source || '';
+      if(url) localStorage.setItem(key, url);
+    }catch(e){ delete GC_WIKI[key]; }
+  }
+  const box = img.parentNode;
+  if(!box) return;
+  const local = img.dataset.local;
+  const useLocal = ()=>{ if(local){ box.classList.remove('art'); box.classList.add('logo'); img.onerror = ()=>img.remove(); img.src = local; } else img.remove(); };
+  if(url){
+    box.classList.add('art'); box.style.setProperty('--bg', `url("${url}")`);
+    img.onerror = ()=>{ try{ localStorage.removeItem(key); }catch(e){} useLocal(); };
+    img.src = url;
+  } else useLocal();
+}
+// acha o jogo da lista mesmo com nome diferente (ex.: "Grand Theft Auto V Legacy" = GTA V)
+function gameFindItem(name){
+  const canon = s => sxaNorm(String(s).replace(/grand theft auto/i, 'GTA').replace(/legacy|enhanced|\(.*?\)/gi, ''));
+  const t = canon(name);
+  return DATA.games.items.find(it => canon(it.title) === t) || DATA.games.items.find(it => { const n = canon(it.title); return n.length >= 5 && t.startsWith(n); });
 }
 const gameItemCover = it => it.customImg || (it.steam ? sxaSteamImg(it.steam) : '');
 
@@ -9203,7 +9244,7 @@ function gmRenderCfgGrid(){
   const lib = gmLibrary();
   root.innerHTML = list.map(c => {
     const t = sxaNorm(c.name);
-    const item = DATA.games.items.find(it => { const n = sxaNorm(it.title); return n === t || t.includes(n) || n.includes(t); });
+    const item = gameFindItem(c.name);
     const e = lib.find(x => x.cfgId === c.id);
     return `<div class="gm-cfg${c.detected ? '' : ' off'}${e && GM.sel === e.key ? ' on' : ''}">
       ${gameCoverHTML(c.name, (item && gameItemCover(item)) || sxaCoverUrl(c.name))}
@@ -9227,7 +9268,7 @@ function gmRenderPicker(){
   }
   list.innerHTML = lib.map(e => {
     const t = sxaNorm(e.name);
-    const item = DATA.games.items.find(it => { const n = sxaNorm(it.title); return n === t || (n.length >= 5 && t.startsWith(n)) || (t.length >= 6 && n.startsWith(t)); });
+    const item = gameFindItem(e.name);
     const src = (item && gameItemCover(item)) || sxaCoverUrl(e.name) || (GM.covers && GM.covers[t]) || '';
     return `<button type="button" class="gm-tile${GM.sel === e.key ? ' on' : ''}" data-sel="${gmEsc(e.key)}">
       ${gameCoverHTML(e.name, src, e.exe && GM.iconsByExe[e.exe])}
@@ -9257,7 +9298,7 @@ function gmRenderAnalysis(){
   const a = GM.analysis;
   const busy = GM.running;
   const head = `<div class="gm-an-head">
-      ${gameCoverHTML(e.name, sxaCoverUrl(e.name) || gameItemCover(DATA.games.items.find(it => sxaNorm(it.title) === sxaNorm(e.name)) || {}))}
+      ${gameCoverHTML(e.name, (gameItemCover(gameFindItem(e.name) || {}) || sxaCoverUrl(e.name) || '').replace('/header.jpg', '/library_hero.jpg'))}
       <div class="gm-an-title"><h3>${gmEsc(e.name)}</h3><span>${gmEsc(GM_SRC[e.source] || e.source)}</span></div>
       ${a ? `<span class="gm-verdict v-${a.verdict}">${gmEsc(a.verdict_label)}</span>` : ''}
     </div>`;
@@ -13388,6 +13429,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.152', date:'27/12/2026', items:[
+    '<b>Capas dos jogos</b>: jogos fora da Steam agora buscam a arte pela internet, o banner grande usa imagem em alta e as imagens pixeladas saíram.' ] },
   { v:'1.1.151', date:'27/12/2026', items:[ 'Correção nos presets dos jogos.' ] },
   { v:'1.1.150', date:'27/12/2026', items:[
     '<b>Overlay em tela cheia automático</b>: ao ligar, o CLEAN libera a tela cheia sozinho e não desliga mais essa opção nos jogos. Se o jogo já estava aberto, reabra.' ] },
