@@ -1459,8 +1459,8 @@ fn check_game_gpu_preference_windows(exe_path: &str) -> (String, String) {
 fn check_game_fso_windows(exe_path: &str) -> (String, String) {
     let key = r"HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
     match reg_query_value(key, exe_path) {
-        Some(v) if v.contains("DISABLEDXMAXIMIZEDWINDOWEDMODE") => ("ok".to_string(), "Otimizações de tela cheia já desativadas (reduz latência)".to_string()),
-        _ => ("warn".to_string(), "Otimizações de tela cheia do Windows ainda ativas — o preset Desempenho desativa isso".to_string()),
+        Some(v) if v.contains("DISABLEDXMAXIMIZEDWINDOWEDMODE") => ("warn".to_string(), "Otimizações de tela cheia desligadas — o overlay não aparece em tela cheia. Ligue o overlay para corrigir.".to_string()),
+        _ => ("ok".to_string(), "Otimizações de tela cheia ligadas (o overlay aparece em cima do jogo)".to_string()),
     }
 }
 #[cfg(not(target_os = "windows"))]
@@ -4624,7 +4624,7 @@ async fn gamecfg_step(game: String, step: String, tier: String, focus: String, r
                 };
                 let exe_s = exe.to_string_lossy().to_string();
                 let ok = game_reg_apply(&exe_s);
-                step_ok(format!("{ok} de 2 opções do Windows aplicadas (GPU dedicada e tela cheia sem otimizações)"), ok, 2, vec![], Some(exe_s))
+                step_ok(format!("{ok} de 1 opção do Windows aplicada (GPU dedicada)"), ok, 1, vec![], Some(exe_s))
             }
             "verify" => {
                 let p = need()?;
@@ -4651,12 +4651,12 @@ async fn gamecfg_step(game: String, step: String, tier: String, focus: String, r
     .map_err(|e| format!("Falha interna: {e}"))?
 }
 
-const GAME_WIN_JOBS: [(&str, &str); 2] = [
+const GAME_WIN_JOBS: [(&str, &str); 1] = [
     ("HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreference", "GpuPreference=2;"),
-    ("HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers", "~ DISABLEDXMAXIMIZEDWINDOWEDMODE"),
 ];
 
-/// Liga "GPU de alto desempenho" e desliga as otimizações de tela cheia pro .exe (sem admin).
+/// Liga "GPU de alto desempenho" pro .exe (sem admin). As otimizações de tela cheia ficam ligadas,
+/// senão o overlay não aparece em cima do jogo.
 fn game_reg_apply(exe: &str) -> u32 {
     let mut ok = 0u32;
     for (key, data) in GAME_WIN_JOBS {
@@ -4726,14 +4726,14 @@ async fn game_windows_tweak(exe_path: String, step: String) -> Result<GameStepRe
         match step.as_str() {
             "apply" => {
                 let ok = game_reg_apply(&exe_path);
-                Ok(GameStepResult { message: format!("{ok} de 2 opções do Windows aplicadas (GPU dedicada e tela cheia sem otimizações)"), done: ok, total: 2, changes: vec![], path: Some(exe_path) })
+                Ok(GameStepResult { message: format!("{ok} de 1 opção do Windows aplicada (GPU dedicada)"), done: ok, total: 1, changes: vec![], path: Some(exe_path) })
             }
             "verify" => {
                 let ok = game_reg_verify(&exe_path);
-                if ok == 2 {
-                    Ok(GameStepResult { message: "Conferi no registro: 2 de 2 opções gravadas".into(), done: 2, total: 2, changes: vec![], path: Some(exe_path) })
+                if ok == 1 {
+                    Ok(GameStepResult { message: "Conferi no registro: opção gravada".into(), done: 1, total: 1, changes: vec![], path: Some(exe_path) })
                 } else {
-                    Err(format!("Só {ok} de 2 opções ficaram gravadas no registro."))
+                    Err("A opção não ficou gravada no registro.".to_string())
                 }
             }
             _ => Err("Etapa desconhecida".to_string()),
@@ -5265,6 +5265,7 @@ async fn hud_show(app: tauri::AppHandle, pos: String, style: Option<String>) -> 
     };
     hud_place(&win, &pos, style.as_deref())?;
     hud_hotkey(app.clone());
+    hud_free_fullscreen();
     win.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
     win.set_always_on_top(true).map_err(|e| e.to_string())?;
     win.show().map_err(|e| e.to_string())?;
@@ -5293,6 +5294,19 @@ extern "system" {
 }
 
 /// Ctrl+Shift+O esconde/mostra o overlay, mesmo com o jogo em foco.
+fn hud_free_fullscreen() {
+    #[cfg(target_os = "windows")]
+    {
+        // Tira o "desativar otimizações de tela cheia" dos jogos e liga as otimizações para jogos em janela
+        // (o mesmo ajuste do Reset Explode), para o overlay conseguir ficar por cima.
+        const PS: &str = r"$k='HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'; if(Test-Path $k){ foreach($n in (Get-Item $k).Property){ $v=(Get-ItemProperty $k).$n; if($v -match 'DISABLEDXMAXIMIZEDWINDOWEDMODE'){ $r=($v -replace 'DISABLEDXMAXIMIZEDWINDOWEDMODE','').Trim(); if($r -eq '~' -or $r -eq ''){ Remove-ItemProperty $k -Name $n } else { Set-ItemProperty $k -Name $n -Value $r } } } }; Remove-ItemProperty 'HKCU:\System\GameConfigStore' -Name GameDVR_FSEBehaviorMode -ErrorAction SilentlyContinue; $d='HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'; if(!(Test-Path $d)){ New-Item $d -Force | Out-Null }; $c=[string](Get-ItemProperty $d -ErrorAction SilentlyContinue).DirectXUserGlobalSettings; $c=($c -replace 'SwapEffectUpgradeEnable=\d;','') + 'SwapEffectUpgradeEnable=1;'; Set-ItemProperty $d -Name DirectXUserGlobalSettings -Value $c";
+        let mut cmd = Command::new("powershell");
+        cmd.args(["-NoProfile", "-NonInteractive", "-Command", PS]);
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        let _ = cmd.spawn();
+    }
+}
+
 fn hud_hotkey(app: tauri::AppHandle) {
     #[cfg(target_os = "windows")]
     {
@@ -5300,8 +5314,16 @@ fn hud_hotkey(app: tauri::AppHandle) {
         STARTED.call_once(move || {
             std::thread::spawn(move || {
                 let mut was = false;
+                let mut tick = 0u32;
                 loop {
                     std::thread::sleep(std::time::Duration::from_millis(80));
+                    // volta pro topo sem depender da página (que o Windows pode pausar com jogo em tela cheia)
+                    tick = tick.wrapping_add(1);
+                    if tick % 3 == 0 {
+                        if let Some(hwnd) = app.get_webview_window(HUD_LABEL).and_then(|w| w.hwnd().ok()) {
+                            unsafe { SetWindowPos(hwnd.0 as isize, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200) };
+                        }
+                    }
                     let down = [0x11, 0x10, 0x4F].iter().all(|k| unsafe { GetAsyncKeyState(*k) } < 0);
                     if down && !was {
                         if let Some(w) = app.get_webview_window(HUD_LABEL) {

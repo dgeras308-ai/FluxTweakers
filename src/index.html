@@ -5149,7 +5149,6 @@ reg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\Syst
       cmd:`reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers" /v DisableMultiplaneOverlay /t REG_DWORD /d 1 /f` },
     { id:"gpu_dvr", group:"Todas as Marcas", title:"Desativar Game DVR / overlay do sistema", desc:"Desliga a gravação em segundo plano e o modo de compatibilidade de overlay do DWM.",
       cmd:`reg add "HKCU\\System\\GameConfigStore" /v GameDVR_Enabled /t REG_DWORD /d 0 /f
-reg add "HKCU\\System\\GameConfigStore" /v GameDVR_FSEBehaviorMode /t REG_DWORD /d 2 /f
 reg add "HKLM\\SOFTWARE\\Microsoft\\Windows\\Dwm" /v OverlayTestMode /t REG_DWORD /d 5 /f` },
     { id:"gpu_scheduler", group:"Todas as Marcas", title:"Modo do agendador de GPU (Environment)", desc:"Define o GPU_SCHEDULER_MODE no ambiente do Session Manager.", variants:[{value:"22",label:"Perfil 22"},{value:"47",label:"Perfil 47"}],
       cmd:`reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment" /v GPU_SCHEDULER_MODE /t REG_DWORD /d {{VALUE}} /f` },
@@ -6096,8 +6095,7 @@ fpsPanel.innerHTML = `
         <span class="pf-card-note">No painel:</span>
         <button type="button" data-item="fps">FPS</button><button type="button" data-item="low">1% low</button><button type="button" data-item="graph">Gráfico</button><button type="button" data-item="gpu">GPU</button><button type="button" data-item="vram">VRAM</button><button type="button" data-item="cpu">CPU</button><button type="button" data-item="ram">RAM</button><button type="button" data-item="game">Nome do jogo</button>
       </div>
-      <p class="pf-card-note" style="margin-top:12px">Atalho <b>Ctrl + Shift + O</b> esconde e mostra. Sumiu em tela cheia? Libere abaixo e reabra o jogo.</p>
-      <button type="button" class="pf-btn" id="hudFsFix" style="margin-top:8px">Liberar overlay em tela cheia</button>
+      <p class="pf-card-note" style="margin-top:12px">Atalho <b>Ctrl + Shift + O</b> esconde e mostra. A tela cheia é liberada sozinha; se o jogo já estava aberto, reabra uma vez.</p>
       <div class="hud-pos" id="hudPos">
         <button type="button" data-pos="top-center">Topo centro</button>
         <button type="button" data-pos="top-left">Topo esquerda</button>
@@ -8935,14 +8933,12 @@ document.getElementById('homeActRamClean')?.addEventListener('click', ()=>{
 // ---------- Meus Jogos: detecção real (Steam/Epic) + presets por jogo ----------
 function gamePresetScript(exePath, preset){
   const exeName = exePath.split('\\').pop();
-  const fsoKey = `HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers`;
   const gpuKey = `HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreference`;
   const ifeoKey = `HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\${exeName}\\PerfOptions`;
   const lines = [];
   if(preset === 'performance'){
     lines.push(`reg add "${ifeoKey}" /v CpuPriorityClass /t REG_DWORD /d 3 /f`);
     lines.push(`reg add "${gpuKey}" /v "${exePath}" /t REG_SZ /d "GpuPreference=2;" /f`);
-    lines.push(`reg add "${fsoKey}" /v "${exePath}" /t REG_SZ /d "~ DISABLEDXMAXIMIZEDWINDOWEDMODE" /f`);
   } else if(preset === 'quality'){
     lines.push(`reg delete "${ifeoKey}" /v CpuPriorityClass /f`);
     lines.push(`reg add "${gpuKey}" /v "${exePath}" /t REG_SZ /d "GpuPreference=1;" /f`);
@@ -13291,28 +13287,18 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
-// ---------- Overlay: itens do painel e liberar em tela cheia ----------
+// ---------- Overlay: itens do painel ----------
 (function(){
   const off = ()=>{ try{ return JSON.parse(localStorage.getItem('fx_hud_off') || '[]'); }catch(e){ return []; } };
   const paint = ()=> document.querySelectorAll('#hudItems button').forEach(b=>b.classList.toggle('on', !off().includes(b.dataset.item)));
   setInterval(paint, 1000);
-  document.addEventListener('click', async e=>{
+  document.addEventListener('click', e=>{
     const item = e.target.closest && e.target.closest('#hudItems button');
     if(item){
       const k = item.dataset.item, list = off();
       try{ localStorage.setItem('fx_hud_off', JSON.stringify(list.includes(k) ? list.filter(x=>x!==k) : [...list, k])); }catch(x){}
       paint(); return;
     }
-    const fix = e.target.closest && e.target.closest('#hudFsFix');
-    if(!fix) return;
-    if(!window.__TAURI__ || !window.dgerasRunScriptWait){ showToast('Só funciona no app instalado', 'error'); return; }
-    const ps = `$k='HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers'; if(Test-Path $k){ foreach($n in (Get-Item $k).Property){ $v=(Get-ItemProperty $k).$n; if($v -match 'DISABLEDXMAXIMIZEDWINDOWEDMODE'){ $r=($v -replace 'DISABLEDXMAXIMIZEDWINDOWEDMODE','').Trim(); if($r -eq '~' -or $r -eq ''){ Remove-ItemProperty $k -Name $n } else { Set-ItemProperty $k -Name $n -Value $r } } } }; Remove-ItemProperty 'HKCU:\\System\\GameConfigStore' -Name GameDVR_FSEBehaviorMode -ErrorAction SilentlyContinue; exit 0`;
-    fix.disabled = true;
-    try{
-      await window.dgerasRunScriptWait('@echo off\r\npowershell -NoProfile -EncodedCommand ' + toEncodedCommand(ps));
-      showToast('Liberado. Feche e abra o jogo de novo.');
-    }catch(err){ showToast(String(err), 'error'); }
-    fix.disabled = false;
   });
 })();
 
@@ -13402,6 +13388,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.150', date:'27/12/2026', items:[
+    '<b>Overlay em tela cheia automático</b>: ao ligar, o CLEAN libera a tela cheia sozinho e não desliga mais essa opção nos jogos. Se o jogo já estava aberto, reabra.' ] },
   { v:'1.1.149', date:'27/12/2026', items:[
     '<b>Overlay mede como o Reset Explode</b>: CPU e GPU direto dos sensores, FPS da janela em foco, sem suavização. O número de CPU pode diferir do Gerenciador de Tarefas.' ] },
   { v:'1.1.148', date:'27/12/2026', items:[
