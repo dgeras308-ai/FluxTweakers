@@ -5683,7 +5683,7 @@ fn pm_start() -> Result<bool, String> {
                             }
                             let a = pm_col(&cols, &["Application", "ProcessName"]);
                             let p = pm_col(&cols, &["ProcessID", "PID"]);
-                            let f = pm_col(&cols, &["MsBetweenAppStart", "FrameTime", "MsBetweenPresents"]);
+                            let f = pm_col(&cols, &["MsBetweenPresents", "MsBetweenAppStart", "FrameTime"]);
                             if let Some(fi) = f {
                                 if let Ok(mut cn) = PM_COL_NAME.lock() {
                                     *cn = cols[fi].trim().to_string();
@@ -6310,6 +6310,10 @@ fn hud_top_gpu_pid() -> Option<u32> {
 /// Se nada disso estiver desenhando quadros, devolve None (melhor "–" do que o FPS de outro programa).
 fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
     use std::sync::atomic::Ordering;
+    if let Some(r) = pm_fps_for_pid(fg) {
+        PM_LAST_GAME.store(fg, Ordering::Relaxed);
+        return Some(r);
+    }
     #[cfg(target_os = "windows")]
     {
         if let Some(top) = hud_top_gpu_pid() {
@@ -6318,10 +6322,6 @@ fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
                 return Some(r);
             }
         }
-    }
-    if let Some(r) = pm_fps_for_pid(fg) {
-        PM_LAST_GAME.store(fg, Ordering::Relaxed);
-        return Some(r);
     }
     let last = PM_LAST_GAME.load(Ordering::Relaxed);
     if last != 0 && last != fg {
@@ -6345,9 +6345,9 @@ fn pm_detail(name: &str) -> (Vec<f64>, Option<f64>) {
         return (recent, None);
     }
     all.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
-    let n = (all.len() / 100).max(1);
-    let avg = all.iter().take(n).sum::<f64>() / n as f64;
-    (recent, Some((1000.0 / avg).round()))
+    // percentil 99 do tempo de quadro (a lista está do maior para o menor), como no Reset Explode
+    let p99 = all[all.len() / 100];
+    (recent, Some((1000.0 / p99).round()))
 }
 
 /// FPS atual medido pelo PresentMon embutido.
