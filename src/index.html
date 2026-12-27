@@ -3282,6 +3282,27 @@
   @media (max-width:860px){.ap-wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:100%;gap:14px}.ap-core{width:min(260px,34vh)}}
   @keyframes apSpin{to{transform:rotate(360deg)}}@keyframes apPop{from{transform:scale(.2)}}@keyframes apIn{from{opacity:0}}
   @keyframes apUp{from{opacity:.25;transform:translateY(8px)}}@keyframes apSweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}@keyframes apGrid{to{transform:translate(44px,44px)}}
+
+  /* ===== Jogos em cartões com capa ===== */
+  .gc{position:relative;display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:460/215;overflow:hidden;border-radius:12px;background:linear-gradient(135deg,hsl(var(--h) 45% 30%),hsl(calc(var(--h) + 40) 50% 12%))}
+  .gc b{padding:0 14px;text-align:center;font-size:17px;font-weight:800;color:#fff;line-height:1.2}
+  .gc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s}
+  .gc.logo b{position:absolute;bottom:10px;font-size:13px}.gc.logo img{inset:auto;top:18%;width:48px;height:48px;object-fit:contain}
+  #panel-games .acc-inner{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding-top:4px}
+  #panel-games .acc-inner .setting-row{position:relative;display:block;margin:0;padding:6px;border-radius:17px;overflow:hidden;transition:transform .2s,border-color .2s,box-shadow .2s}
+  #panel-games .acc-inner .setting-row:hover{transform:translateY(-4px);box-shadow:0 16px 32px -16px #000}
+  #panel-games .setting-row:hover .gc img,#panel-games ~ * .gm-tile:hover .gc img,.gm-tile:hover .gc img{transform:scale(1.06)}
+  #panel-games .acc-inner .setting-row:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 14px 34px -16px var(--accent)}
+  #panel-games .setting-row-top{display:block}
+  #panel-games .setting-row .setting-icon{width:100%;height:auto;margin:0;padding:0;background:none;border:0;box-shadow:none;display:block}
+  #panel-games .setting-row .switch{position:absolute;top:14px;right:14px;z-index:3;filter:drop-shadow(0 2px 6px rgba(0,0,0,.7))}
+  #panel-games .setting-row .setting-text{padding:9px 8px 5px}
+  #panel-games .setting-row .setting-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;cursor:pointer}
+  #panel-games .setting-row .setting-title::after{content:"";position:absolute;inset:0;z-index:2}
+  #panel-games .setting-row .setting-desc{display:none}
+  .gm-tiles{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+  .gm-tile{flex-direction:column;align-items:stretch;gap:9px;padding:6px 6px 11px;border-radius:17px;text-align:left;cursor:pointer;transition:transform .2s,border-color .2s}
+  .gm-tile:hover{transform:translateY(-4px)}.gm-tile .gm-tile-txt{padding:0 8px}
 </style>
 </head>
 <body>
@@ -9132,6 +9153,19 @@ function gmLibrary(){
 }
 const gmEntry = () => gmLibrary().find(e => e.key === GM.sel) || null;
 
+// capa do jogo: arquivo local ou Steam; sem imagem fica o nome sobre um fundo colorido
+function gameCoverHTML(title, src, fallbackImg){
+  let n = 0; for(let i=0;i<title.length;i++) n = (n*31 + title.charCodeAt(i)) >>> 0;
+  const logo = /fivem|roblox|mta/i.test(title);
+  const img = src || fallbackImg || '';
+  return `<span class="gc${logo || (!src && img) ? ' logo' : ''}" style="--h:${n%360}"><b>${gmEsc(title)}</b>${img ? `<img src="${gmEsc(img)}" alt="" loading="lazy" onerror="gameCoverError(this)">` : ''}</span>`;
+}
+function gameCoverError(img){
+  if(img.src.includes('cdn.cloudflare.steamstatic.com')) img.src = img.src.replace('cdn.cloudflare.steamstatic.com', 'shared.akamai.steamstatic.com/store_item_assets');
+  else img.remove();
+}
+const gameItemCover = it => it.customImg || (it.steam ? sxaSteamImg(it.steam) : '');
+
 function gmIconOf(e){
   const url = e.exe && GM.iconsByExe[e.exe];
   return url ? `<img src="${url}" alt="">` : gmEsc((e.name || '?').charAt(0).toUpperCase());
@@ -9148,10 +9182,27 @@ function gmRenderPicker(){
       : '<p class="detected-games-empty">Procurando jogos...</p>';
     return;
   }
-  list.innerHTML = lib.map(e => `<button type="button" class="gm-tile${GM.sel === e.key ? ' on' : ''}" data-sel="${gmEsc(e.key)}">
-      <div class="gm-game-ico">${gmIconOf(e)}</div>
+  list.innerHTML = lib.map(e => {
+    const t = sxaNorm(e.name);
+    const item = DATA.games.items.find(it => { const n = sxaNorm(it.title); return n === t || (n.length >= 5 && t.startsWith(n)) || (t.length >= 6 && n.startsWith(t)); });
+    const src = (item && gameItemCover(item)) || sxaCoverUrl(e.name) || (GM.covers && GM.covers[t]) || '';
+    return `<button type="button" class="gm-tile${GM.sel === e.key ? ' on' : ''}" data-sel="${gmEsc(e.key)}">
+      ${gameCoverHTML(e.name, src, e.exe && GM.iconsByExe[e.exe])}
       <div class="gm-tile-txt"><b title="${gmEsc(e.name)}">${gmEsc(e.name)}</b><span>${gmEsc(GM_SRC[e.source] || e.source)}${e.hasCfg ? ' · <i>config por arquivo</i>' : ''}</span></div>
-    </button>`).join('');
+    </button>`;
+  }).join('');
+  gmFetchCovers(lib);
+}
+
+// procura na Steam a capa dos jogos detectados que não estão na lista
+async function gmFetchCovers(lib){
+  GM.covers = GM.covers || {};
+  const todo = lib.filter(e => { const t = sxaNorm(e.name); return !(t in GM.covers) && !sxaCoverUrl(e.name); }).map(e => ({ title:e.name }));
+  if(!todo.length) return;
+  todo.forEach(g => GM.covers[sxaNorm(g.title)] = '');
+  let found = false;
+  try{ await sxaResolveCovers(window.__TAURI__.core.invoke, todo, g => { GM.covers[sxaNorm(g.title)] = g.cover; found = true; }); }catch(e){}
+  if(found) gmRenderPicker();
 }
 
 // ---------- painel de análise ----------
@@ -11952,7 +12003,7 @@ function renderPanel(catId){
   let itemIndex = 0;
   groups.forEach((g, gi)=>{
     const adv = isAdvGroup(g.name);
-    html += `<div class="acc-section${(gi===0 || catId!=='games')?' open':''}${adv?' adv':''}" data-group="${catId}-${gi}">
+    html += `<div class="acc-section${' open'}${adv?' adv':''}" data-group="${catId}-${gi}">
       <div class="acc-header">
         <button class="acc-toggle-open">
           <span class="acc-left"><span class="dot"></span>${g.name}<span class="acc-badge">${g.items.length}</span></span>
@@ -11991,21 +12042,7 @@ function gameTileIcon(title, group){
         const vc = vColors[item.vendor];
         if(vc) rowIcon = tileIcon('gRow_'+item.id.replace(/[^a-zA-Z0-9]/g,''), vc[0], vc[1], gpuGlyph(vc[1]));
       }
-      if(catId === 'games'){
-        if(item.customImg){
-          rowIcon = `<span class="game-cover-wrap">
-               <img class="game-cover" src="${item.customImg}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-               <span class="game-cover-fallback" style="display:none">${gameTileIcon(item.title, item.group)}</span>
-             </span>`;
-        } else if(item.steam){
-          rowIcon = `<span class="game-cover-wrap">
-               <img class="game-cover" src="https://cdn.cloudflare.steamstatic.com/steam/apps/${item.steam}/header.jpg" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-               <span class="game-cover-fallback" style="display:none">${gameTileIcon(item.title, item.group)}</span>
-             </span>`;
-        } else {
-          rowIcon = gameTileIcon(item.title, item.group);
-        }
-      }
+      if(catId === 'games') rowIcon = gameCoverHTML(item.title, gameItemCover(item));
       html += `<div class="setting-row cardIn" id="row_${item.id}" style="animation-delay:${delay}s">
         <div class="setting-row-top">
           <div class="setting-icon${adv ? ' warn' : ''}">${adv ? DET_WARN_SVG : rowIcon}</div>
@@ -13287,6 +13324,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.145', date:'27/12/2026', items:[
+    '<b>Aba Jogos de cara nova</b>: cartões grandes com capa. Voltaram as capas do VALORANT, Fortnite, Roblox e MTA.' ] },
   { v:'1.1.144', date:'27/12/2026', items:[
     '<b>Tela de otimização refeita</b>: tela cheia com reator animado, progresso por categoria, etapas ao vivo e final com ondas de luz.' ] },
   { v:'1.1.143', date:'26/12/2026', items:[
