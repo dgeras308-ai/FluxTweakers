@@ -3240,6 +3240,32 @@
   .rp-status{background:var(--card);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13px}
   .rp-status pre{margin:8px 0 0;max-height:160px;overflow:auto;white-space:pre-wrap;color:var(--muted);font-size:11.5px}
   .rp-empty{color:var(--muted)}
+
+  /* ===== barra e tela de aplicar ===== */
+  .bar{border-radius:18px;border:1px solid rgba(255,255,255,.09);background:rgba(18,19,23,.92);backdrop-filter:blur(14px);box-shadow:0 14px 40px rgba(0,0,0,.45);padding:12px 14px 12px 20px;gap:10px}
+  .bar #count{font-weight:600;font-size:13px}
+  .bar #genBtn{border-radius:12px;padding:12px 26px;font-weight:700;transition:transform .15s,filter .15s}
+  .bar #genBtn:hover{transform:translateY(-1px);filter:brightness(1.12)}
+  .ap-ov{position:fixed;inset:0;z-index:100000;background:rgba(4,5,7,.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:24px;animation:apIn .25s ease}
+  .ap-card{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;background:#111216;border:1px solid rgba(255,255,255,.09);border-radius:22px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .ap-top{display:flex;align-items:center;gap:18px}.ap-top h3{margin:0;font-size:18px}.ap-top p{margin:5px 0 3px;font-size:13px;color:var(--text)}.ap-top small{color:var(--muted)}
+  .ap-ring{--p:0;flex:none;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#111216 61%,transparent 63%),conic-gradient(var(--accent) calc(var(--p)*1%),rgba(255,255,255,.08) 0);font:700 18px ui-monospace,Consolas,monospace}
+  .ap-bar{height:5px;border-radius:9px;background:rgba(255,255,255,.07);margin:18px 0 12px;overflow:hidden;flex:none}
+  .ap-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .35s ease}
+  .ap-list{overflow-y:auto;flex:1;min-height:0;max-height:300px;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+  .ap-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid transparent;opacity:.45;transition:.25s;flex:none}
+  .ap-item div{flex:1;display:flex;flex-direction:column;min-width:0}.ap-item b{font-size:13px}.ap-item small,.ap-item em{font-size:11px;color:var(--muted);font-style:normal}
+  .ap-item>i{width:18px;height:18px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.18);box-sizing:border-box;display:grid;place-items:center;font:700 11px sans-serif;font-style:normal}
+  .ap-item.run{opacity:1;border-color:var(--accent);background:var(--accent-dim)}.ap-item.run>i{border-top-color:var(--accent);animation:apSpin .7s linear infinite}
+  .ap-item.ok,.ap-item.warn,.ap-item.man{opacity:1}
+  .ap-item.ok>i{border:0;background:#2fbf71;color:#06140c;animation:apPop .3s ease}.ap-item.ok>i::after{content:"✓"}
+  .ap-item.warn>i{border:0;background:#f0b43c;color:#1b1303}.ap-item.warn>i::after{content:"!"}
+  .ap-item.man>i{border-color:var(--accent)}
+  .ap-foot{display:flex;justify-content:flex-end;margin-top:14px;flex:none}
+  .ap-btn,.ap-open{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--text);border-radius:10px;padding:9px 18px;font:inherit;font-size:12.5px;cursor:pointer}
+  .ap-open{padding:4px 12px}.ap-card.done .ap-btn{background:var(--accent);border-color:var(--accent);color:#06101f;font-weight:700}
+  :root[data-color-theme="preto"] .ap-card.done .ap-btn{color:#000}
+  @keyframes apSpin{to{transform:rotate(360deg)}}@keyframes apPop{from{transform:scale(.3)}}@keyframes apIn{from{opacity:0}}
 </style>
 </head>
 <body>
@@ -13250,6 +13276,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.142', date:'26/12/2026', items:[
+    '<b>Aplicar otimizações de cara nova</b>: cada ajuste é aplicado um por vez, sem abrir janela, com progresso e resultado de cada etapa. Itens que abrem site ou tela do Windows agora esperam você clicar em Abrir.' ] },
   { v:'1.1.141', date:'26/12/2026', items:[
     '<b>Nova aba Reparos</b>: 61 correções do Windows com busca, categorias e favoritos, executadas dentro do CLEAN.' ] },
   { v:'1.1.140', date:'22/12/2026', items:[
@@ -13925,117 +13953,108 @@ function downloadStandaloneRestorePoint(){
   saveOrRunScript(script, 'criar-ponto-restauracao-dgeras.bat');
 }
 
-function buildScript(){
-  const lines = [];
-  lines.push('@echo off');
-  lines.push('>nul 2>&1 "%SYSTEMROOT%\\system32\\cacls.exe" "%SYSTEMROOT%\\system32\\config\\system"');
-  lines.push("if '%errorlevel%' NEQ '0' (");
-  lines.push('    echo Solicitando permissao de administrador...');
-  lines.push('    goto UACPrompt');
-  lines.push(') else ( goto gotAdmin )');
-  lines.push(':UACPrompt');
-  lines.push('    echo Set UAC = CreateObject^("Shell.Application"^) > "%temp%\\dgeras_getadmin.vbs"');
-  lines.push('    echo UAC.ShellExecute "%~s0", "", "", "runas", 1 >> "%temp%\\dgeras_getadmin.vbs"');
-  lines.push('    "%temp%\\dgeras_getadmin.vbs"');
-  lines.push('    exit /B');
-  lines.push(':gotAdmin');
-  lines.push('    if exist "%temp%\\dgeras_getadmin.vbs" ( del "%temp%\\dgeras_getadmin.vbs" )');
-  lines.push('    pushd "%CD%"');
-  lines.push('    CD /D "%~dp0"');
-  lines.push('chcp 65001 >nul 2>&1');
-  lines.push('cls');
-  lines.push('echo ============================================');
-  lines.push('echo   Painel de Otimizacao - By Dgeras');
-  lines.push('echo ============================================');
-  lines.push('echo.');
-
-  if(document.getElementById('restorePoint').checked){
-    lines.push('echo Habilitando protecao do sistema e liberando frequencia de pontos de restauracao...');
-    lines.push(`reg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore" /v SystemRestorePointCreationFrequency /t REG_DWORD /d 0 /f`);
-    const enablePs = `try { Enable-ComputerRestore -Drive "$env:SystemDrive\\" -ErrorAction Stop; Write-Host "Protecao do sistema habilitada em $env:SystemDrive" } catch { Write-Host ("Aviso: nao foi possivel habilitar a protecao automaticamente (" + $_.Exception.Message + "). Ative manualmente em Painel de Controle > Sistema > Protecao do Sistema.") }`;
-    lines.push(`powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${toEncodedCommand(enablePs)}`);
-    lines.push('echo Criando ponto de restauracao...');
-    const checkpointPs = `try { Checkpoint-Computer -Description "PainelDgeras" -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop; Write-Host "Ponto de restauracao criado com sucesso." } catch { Write-Host ("ERRO ao criar ponto de restauracao: " + $_.Exception.Message) }`;
-    lines.push(`powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${toEncodedCommand(checkpointPs)}`);
-    lines.push('echo (Windows so permite 1 ponto de restauracao a cada 24h por padrao - ja liberamos isso acima,');
-    lines.push('echo  mas se aparecer erro, confirme que a Protecao do Sistema esta ativada no disco C:.)');
-    lines.push('echo.');
+// ===== Aplicar otimizações: um ajuste por vez, escondido, com o resultado real de cada um =====
+function itemLines(item){
+  if(item.dynamic === 'ramCompression'){
+    const action = ramGB > 16 ? 'Disable-MMAgent' : 'Enable-MMAgent';
+    return `powershell -NoProfile -Command "${action} -MemoryCompression"`;
   }
+  if(item.dynamic === 'svchost'){
+    return `reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control" /v SvcHostSplitThresholdInKB /t REG_DWORD /d ${Math.round(ramGB * 1048576)} /f`;
+  }
+  if(item.dynamic === 'pagefile'){
+    const initial = Math.round(ramGB*1.5*1024), max = Math.round(ramGB*2*1024);
+    const ps = `$cs = Get-CimInstance Win32_ComputerSystem; Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile=$false} -ErrorAction Stop; $pf = Get-CimInstance Win32_PageFileSetting -Filter "Name='C:\\\\pagefile.sys'" -ErrorAction SilentlyContinue; if ($pf) { Set-CimInstance -InputObject $pf -Property @{InitialSize=${initial}; MaximumSize=${max}} } else { New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name='C:\\pagefile.sys'; InitialSize=${initial}; MaximumSize=${max}} | Out-Null }`;
+    return `powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${toEncodedCommand(ps)}`;
+  }
+  if(item.variants){
+    const sel = document.getElementById('var_'+item.id);
+    return item.cmd.replace(/{{VALUE}}/g, sel ? sel.value : item.variants[0].value);
+  }
+  return item.cmd;
+}
 
-  catIds.forEach(catId=>{
-    const cat = DATA[catId];
-    cat.items.forEach(item=>{
-      const chk = document.getElementById('chk_'+item.id);
-      if(!chk || !chk.checked) return;
-
-      lines.push(`echo Aplicando: ${item.title}`);
-
-      if(item.dynamic === 'ramCompression'){
-        const action = ramGB > 16 ? 'Disable-MMAgent' : 'Enable-MMAgent';
-        lines.push(`powershell -NoProfile -Command "${action} -MemoryCompression"`);
-      } else if(item.dynamic === 'svchost'){
-        const kb = Math.round(ramGB * 1048576);
-        lines.push(`reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control" /v SvcHostSplitThresholdInKB /t REG_DWORD /d ${kb} /f`);
-      } else if(item.dynamic === 'pagefile'){
-        const initial = Math.round(ramGB*1.5*1024);
-        const max = Math.round(ramGB*2*1024);
-        // wmic foi REMOVIDO do Windows 11 24H2+ pela Microsoft — usar PowerShell/CIM
-        // no lugar, que funciona em qualquer versão do Windows (10, 11, com ou sem wmic).
-        const pagefilePs = `$cs = Get-CimInstance Win32_ComputerSystem; Set-CimInstance -InputObject $cs -Property @{AutomaticManagedPagefile=$false} -ErrorAction Stop; $pf = Get-CimInstance Win32_PageFileSetting -Filter "Name='C:\\\\pagefile.sys'" -ErrorAction SilentlyContinue; if ($pf) { Set-CimInstance -InputObject $pf -Property @{InitialSize=${initial}; MaximumSize=${max}} } else { New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name='C:\\pagefile.sys'; InitialSize=${initial}; MaximumSize=${max}} | Out-Null }`;
-        lines.push(`powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${toEncodedCommand(pagefilePs)}`);
-      } else if(item.variants){
-        const sel = document.getElementById('var_'+item.id);
-        const val = sel ? sel.value : item.variants[0].value;
-        lines.push(item.cmd.replace(/{{VALUE}}/g, val));
-      } else {
-        lines.push(item.cmd);
+async function runApplySteps(steps){
+  if(OC_FLOW_BUSY) return;
+  OC_FLOW_BUSY = true;
+  const ov = document.createElement('div');
+  ov.className = 'ap-ov';
+  ov.innerHTML = `<div class="ap-card">
+    <div class="ap-top">
+      <div class="ap-ring"><span>0%</span></div>
+      <div><h3>Otimizando seu PC</h3><p class="ap-now">Preparando...</p><small class="ap-count">0 de ${steps.length}</small></div>
+    </div>
+    <div class="ap-bar"><i></i></div>
+    <div class="ap-list">${steps.map(s=>`<div class="ap-item"><i></i><div><b>${gmEsc(s.title)}</b><small>${gmEsc(s.cat)}</small></div><em>na fila</em></div>`).join('')}</div>
+    <div class="ap-foot"><button type="button" class="ap-btn">Parar</button></div>
+  </div>`;
+  document.body.appendChild(ov);
+  const q = s => ov.querySelector(s);
+  const rows = ov.querySelectorAll('.ap-item'), btn = q('.ap-btn');
+  let stop = false, finished = false, ok = 0, warn = 0, manual = 0;
+  btn.onclick = ()=>{
+    if(finished){ ov.remove(); return; }
+    stop = true; btn.disabled = true; btn.textContent = 'Parando depois desta etapa...';
+  };
+  for(let i=0; i<steps.length && !stop; i++){
+    const s = steps[i], row = rows[i], em = row.querySelector('em');
+    row.classList.add('run'); em.textContent = 'aplicando';
+    q('.ap-now').textContent = s.title;
+    row.scrollIntoView({ block:'nearest', behavior:'smooth' });
+    if(s.link){
+      manual++; row.classList.replace('run','man'); em.textContent = '';
+      const open = document.createElement('button');
+      open.type = 'button'; open.className = 'ap-open'; open.textContent = 'Abrir';
+      open.onclick = ()=>saveOrRunScript('@echo off\r\n' + s.cmd, 'abrir.bat');
+      em.appendChild(open);
+    } else {
+      const t0 = Date.now();
+      try{
+        if(!window.dgerasRunScriptWait || !window.__TAURI__) throw 'Só funciona no app instalado';
+        await window.dgerasRunScriptWait('@echo off\r\nchcp 65001 >nul\r\n' + s.cmd);
+        ok++; row.classList.replace('run','ok'); em.textContent = 'aplicado';
+      }catch(err){
+        warn++; row.classList.replace('run','warn'); em.textContent = 'com aviso';
+        row.title = String(err);
       }
-      lines.push('');
-    });
-  });
-
-  lines.push('echo.');
-  lines.push('echo ============================================');
-  lines.push('echo   Concluido! Reinicie o PC para aplicar tudo.');
-  lines.push('echo ============================================');
-  lines.push('pause');
-
-  return lines.join('\n');
+      const wait = 350 - (Date.now()-t0);
+      if(wait > 0) await gmSleep(wait);
+    }
+    const p = Math.round((i+1)/steps.length*100);
+    q('.ap-bar i').style.width = p+'%';
+    q('.ap-ring').style.setProperty('--p', p);
+    q('.ap-ring span').textContent = p+'%';
+    q('.ap-count').textContent = `${i+1} de ${steps.length}`;
+  }
+  finished = true; OC_FLOW_BUSY = false;
+  q('.ap-card').classList.add('done');
+  q('h3').textContent = stop ? 'Otimização interrompida' : 'Otimização concluída';
+  q('.ap-now').textContent = [`${ok} aplicado(s)`, warn ? `${warn} com aviso` : '', manual ? `${manual} para abrir manualmente` : '', 'reinicie o PC para valer tudo'].filter(Boolean).join(' · ');
+  btn.disabled = false; btn.textContent = 'Fechar';
+  if(ok){
+    pushDgerasHistory({ type:'optimize', label:`${ok} ajuste(s) aplicados` });
+    renderRestoreWidget();
+    setTimeout(detectAppliedAll, 1500);
+  }
 }
 
 document.getElementById('genBtn').onclick = ()=>{
-  const selectedTitles = [];
+  const steps = [];
   catIds.forEach(catId=>{
     DATA[catId].items.forEach(item=>{
       const chk = document.getElementById('chk_'+item.id);
-      if(chk && chk.checked) selectedTitles.push(item.title);
+      if(!chk || !chk.checked) return;
+      const cmd = itemLines(item);
+      // itens que só abrem site ou tela do Windows não abrem sozinhos: ganham um botão
+      steps.push({ title:item.title, cat:DATA[catId].label, cmd, link:/^\s*start\s+(https?:|ms-settings:)/i.test(cmd) });
     });
   });
-
-  if(selectedTitles.length === 0){
-    showToast('Marque pelo menos um ajuste antes de gerar');
-    return;
+  if(!steps.length){ showToast('Marque pelo menos um ajuste antes de aplicar'); return; }
+  if(document.getElementById('restorePoint').checked){
+    const ps = `try { Enable-ComputerRestore -Drive "$env:SystemDrive\\" -ErrorAction Stop; Checkpoint-Computer -Description 'CLEAN' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop } catch { exit 1 }`;
+    steps.unshift({ title:'Ponto de restauração', cat:'Segurança', cmd:`reg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore" /v SystemRestorePointCreationFrequency /t REG_DWORD /d 0 /f\r\npowershell -NoProfile -EncodedCommand ${toEncodedCommand(ps)}` });
   }
-
-  runApplyOrb(selectedTitles, {
-    title: 'Aplicando otimizações',
-    doneSub: `${selectedTitles.length} ajuste(s) aplicados · reinicie o PC para valer tudo`,
-    run: async ()=>{
-      const script = buildScript();
-      document.getElementById('preview').textContent = script;
-      document.getElementById('previewSection').hidden = false;
-      if (window.__TAURI__ && window.dgerasRunScriptWait){
-        await window.dgerasRunScriptWait(script);
-      } else {
-        await saveOrRunScript(script, 'otimizacao-dgeras.bat');
-      }
-    },
-    onDone: ()=>{
-      pushDgerasHistory({ type:'optimize', label:`${selectedTitles.length} ajuste(s) aplicados` });
-      renderRestoreWidget();
-      setTimeout(detectAppliedAll, 1500);
-    }
-  });
+  runApplySteps(steps);
 };
 
 function toEncodedCommand(psText){
