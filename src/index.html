@@ -6092,6 +6092,12 @@ fpsPanel.innerHTML = `
         <button type="button" data-style="pill">Pílula</button>
         <button type="button" data-style="panel">Painel completo</button>
       </div>
+      <div class="hud-pos" id="hudItems">
+        <span class="pf-card-note">No painel:</span>
+        <button type="button" data-item="fps">FPS</button><button type="button" data-item="low">1% low</button><button type="button" data-item="graph">Gráfico</button><button type="button" data-item="gpu">GPU</button><button type="button" data-item="vram">VRAM</button><button type="button" data-item="cpu">CPU</button><button type="button" data-item="ram">RAM</button><button type="button" data-item="game">Nome do jogo</button>
+      </div>
+      <p class="pf-card-note" style="margin-top:12px">Atalho <b>Ctrl + Shift + O</b> esconde e mostra. Sumiu em tela cheia? Libere abaixo e reabra o jogo.</p>
+      <button type="button" class="pf-btn" id="hudFsFix" style="margin-top:8px">Liberar overlay em tela cheia</button>
       <div class="hud-pos" id="hudPos">
         <button type="button" data-pos="top-center">Topo centro</button>
         <button type="button" data-pos="top-left">Topo esquerda</button>
@@ -13285,6 +13291,31 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
+// ---------- Overlay: itens do painel e liberar em tela cheia ----------
+(function(){
+  const off = ()=>{ try{ return JSON.parse(localStorage.getItem('fx_hud_off') || '[]'); }catch(e){ return []; } };
+  const paint = ()=> document.querySelectorAll('#hudItems button').forEach(b=>b.classList.toggle('on', !off().includes(b.dataset.item)));
+  setInterval(paint, 1000);
+  document.addEventListener('click', async e=>{
+    const item = e.target.closest && e.target.closest('#hudItems button');
+    if(item){
+      const k = item.dataset.item, list = off();
+      try{ localStorage.setItem('fx_hud_off', JSON.stringify(list.includes(k) ? list.filter(x=>x!==k) : [...list, k])); }catch(x){}
+      paint(); return;
+    }
+    const fix = e.target.closest && e.target.closest('#hudFsFix');
+    if(!fix) return;
+    if(!window.__TAURI__ || !window.dgerasRunScriptWait){ showToast('Só funciona no app instalado', 'error'); return; }
+    const ps = `$k='HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers'; if(Test-Path $k){ foreach($n in (Get-Item $k).Property){ $v=(Get-ItemProperty $k).$n; if($v -match 'DISABLEDXMAXIMIZEDWINDOWEDMODE'){ $r=($v -replace 'DISABLEDXMAXIMIZEDWINDOWEDMODE','').Trim(); if($r -eq '~' -or $r -eq ''){ Remove-ItemProperty $k -Name $n } else { Set-ItemProperty $k -Name $n -Value $r } } } }; Remove-ItemProperty 'HKCU:\\System\\GameConfigStore' -Name GameDVR_FSEBehaviorMode -ErrorAction SilentlyContinue; exit 0`;
+    fix.disabled = true;
+    try{
+      await window.dgerasRunScriptWait('@echo off\r\npowershell -NoProfile -EncodedCommand ' + toEncodedCommand(ps));
+      showToast('Liberado. Feche e abra o jogo de novo.');
+    }catch(err){ showToast(String(err), 'error'); }
+    fix.disabled = false;
+  });
+})();
+
 // ---------- Overlay: avisa quando o jogo está em tela cheia exclusiva (a pílula não consegue aparecer) ----------
 (function(){
   const T = ()=> window.__TAURI__ && window.__TAURI__.core;
@@ -13371,6 +13402,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.148', date:'27/12/2026', items:[
+    '<b>Overlay</b>: atalho Ctrl+Shift+O, escolha dos itens do painel, fica no topo com mais frequência e novo botão <b>Liberar overlay em tela cheia</b>.' ] },
   { v:'1.1.147', date:'27/12/2026', items:[
     '<b>Overlay</b>: além da pílula, novo <b>Painel completo</b> com frametime, 1% low e gráfico. O overlay agora segue o monitor do jogo. Painel adaptado do Reset Explode (licença MIT, © 2026 Gustavo).' ] },
   { v:'1.1.146', date:'27/12/2026', items:[

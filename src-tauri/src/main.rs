@@ -5264,6 +5264,7 @@ async fn hud_show(app: tauri::AppHandle, pos: String, style: Option<String>) -> 
             .map_err(|e| format!("Não consegui criar o overlay: {e}"))?,
     };
     hud_place(&win, &pos, style.as_deref())?;
+    hud_hotkey(app.clone());
     win.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
     win.set_always_on_top(true).map_err(|e| e.to_string())?;
     win.show().map_err(|e| e.to_string())?;
@@ -5286,6 +5287,34 @@ extern "system" {
     fn MonitorFromWindow(hwnd: isize, flags: u32) -> isize;
     fn GetMonitorInfoW(monitor: isize, info: *mut HudMonitorInfo) -> i32;
     fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    fn GetWindowLongW(hwnd: isize, index: i32) -> i32;
+    fn SetWindowLongW(hwnd: isize, index: i32, value: i32) -> i32;
+    fn GetAsyncKeyState(key: i32) -> i16;
+}
+
+/// Ctrl+Shift+O esconde/mostra o overlay, mesmo com o jogo em foco.
+fn hud_hotkey(app: tauri::AppHandle) {
+    #[cfg(target_os = "windows")]
+    {
+        static STARTED: std::sync::Once = std::sync::Once::new();
+        STARTED.call_once(move || {
+            std::thread::spawn(move || {
+                let mut was = false;
+                loop {
+                    std::thread::sleep(std::time::Duration::from_millis(80));
+                    let down = [0x11, 0x10, 0x4F].iter().all(|k| unsafe { GetAsyncKeyState(*k) } < 0);
+                    if down && !was {
+                        if let Some(w) = app.get_webview_window(HUD_LABEL) {
+                            let _ = if w.is_visible().unwrap_or(true) { w.hide() } else { w.show() };
+                        }
+                    }
+                    was = down;
+                }
+            });
+        });
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = app;
 }
 
 /// Monitor onde estava o último programa em foco (que não seja o CLEAN).
@@ -5333,12 +5362,26 @@ fn hud_place(win: &tauri::WebviewWindow, pos: &str, style: Option<&str>) -> Resu
         mon_x + (mon_w - w) / 2
     };
     let y = if pos.starts_with("bottom") { mon_y + mon_h - h - (48.0 * scale) as i32 } else { mon_y + margin };
-    win.set_size(tauri::PhysicalSize::new(w as u32, h as u32)).map_err(|e| e.to_string())?;
-    win.set_position(tauri::PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+    // roda várias vezes por segundo: só mexe no tamanho e na posição quando mudam
+    if win.inner_size().map(|s| s.width != w as u32 || s.height != h as u32).unwrap_or(true) {
+        win.set_size(tauri::PhysicalSize::new(w as u32, h as u32)).map_err(|e| e.to_string())?;
+    }
+    if win.outer_position().map(|p| p.x != x || p.y != y).unwrap_or(true) {
+        win.set_position(tauri::PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+    }
     #[cfg(target_os = "windows")]
     if let Ok(hwnd) = win.hwnd() {
         // HWND_TOPMOST sem mover, redimensionar nem tirar o foco do jogo
-        unsafe { SetWindowPos(hwnd.0 as isize, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10) };
+        let h = hwnd.0 as isize;
+        unsafe {
+            // clique atravessa, fora do Alt+Tab e nunca rouba o foco (igual ao Reset Explode)
+            let style = GetWindowLongW(h, -20);
+            let wanted = style | 0x20 | 0x80000 | 0x80 | 0x0800_0000;
+            if style != wanted {
+                SetWindowLongW(h, -20, wanted);
+            }
+            SetWindowPos(h, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200);
+        }
     }
     Ok(())
 }

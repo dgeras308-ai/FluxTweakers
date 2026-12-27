@@ -100,7 +100,7 @@ SOFTWARE.
       document.body.classList.toggle('panel', st === 'panel');
       inv('hud_keep', { pos: ls('fx_hud_pos', 'top-center'), style: st }).catch(function(){});
     }
-    keep(); window.addEventListener('storage', keep); setInterval(keep, 1500);
+    keep(); window.addEventListener('storage', keep); setInterval(keep, 300);
     function text(ids){ return ids.map(function(i){ var e = $(i); return e.hidden ? '' : e.textContent; }).filter(function(t){ return t && t !== '–'; }).join('  ') || '–'; }
     function drawPanel(){
       $('pFps').textContent = $('fpsV').textContent === '–' ? '—' : $('fpsV').textContent;
@@ -112,6 +112,9 @@ SOFTWARE.
       $('pRam').textContent = text(['ramV']);
       $('pVramRow').hidden = vramMb == null;
       if(vramMb != null) $('pVram').textContent = (vramMb/1024).toFixed(1).replace('.', ',') + ' GB';
+      var off = []; try{ off = JSON.parse(ls('fx_hud_off', '[]')); }catch(e){}
+      [['fps',$('pFps').parentNode],['low',$('pLow')],['graph',$('pGraph')],['gpu',$('pGpu').parentNode],['vram',$('pVramRow')],['cpu',$('pCpu').parentNode],['ram',$('pRam').parentNode],['game',$('pGame')]]
+        .forEach(function(x){ if(off.indexOf(x[0]) >= 0) x[1].style.display = 'none'; else x[1].style.display = ''; });
       var g = $('pGraph').getContext('2d'), ft = (last && last.ft) || [];
       g.clearRect(0,0,190,30); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0,29,190,1);
       if(ft.length < 2) return;
