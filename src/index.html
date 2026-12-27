@@ -3218,6 +3218,28 @@
   .toast-bar{position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--tc);transform-origin:left;animation:toastBar var(--dur,3200ms) linear forwards;opacity:.85;}
   .toast.paused .toast-bar{animation-play-state:paused;}
   @keyframes toastBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+  /* ===== Aba Reparos ===== */
+  .rp-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .rp-head h2{margin:0}.rp-head p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .rp-search{width:100%;box-sizing:border-box;background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:12px;color:var(--text);padding:12px 14px;font:inherit;outline:none}
+  .rp-search:focus{border-color:var(--accent)}
+  .rp-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+  .rp-chips button{background:var(--card);border:1px solid rgba(255,255,255,.08);color:var(--muted);border-radius:99px;padding:6px 13px;font:inherit;font-size:12px;cursor:pointer}
+  .rp-chips button.on{color:var(--text);border-color:var(--accent);background:var(--accent-dim)}
+  .rp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;align-items:start}
+  .rp-card{background:var(--card);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:13px 14px;transition:border-color .15s,background .15s}
+  .rp-card:hover{background:var(--card-hover)}.rp-card.open{border-color:var(--accent)}
+  .rp-card p{margin:10px 0;color:var(--muted);font-size:12.5px;line-height:1.45}
+  .rp-row{display:flex;align-items:center;gap:12px;cursor:pointer}
+  .rp-num{color:var(--accent);font:600 12px ui-monospace,Consolas,monospace}
+  .rp-name{flex:1;display:flex;flex-direction:column;gap:2px}.rp-name b{font-size:13.5px}.rp-name small{color:var(--muted);font-size:11.5px}
+  .rp-fav{background:none;border:0;color:var(--muted2);font-size:16px;cursor:pointer}.rp-fav.on{color:var(--accent)}
+  .rp-btn{background:var(--card);border:1px solid rgba(255,255,255,.12);color:var(--text);border-radius:10px;padding:8px 14px;font:inherit;font-size:12.5px;cursor:pointer}
+  .rp-btn.main{width:100%;border-color:var(--accent);background:var(--accent-dim)}.rp-btn:disabled{opacity:.5;cursor:default}
+  .rp-status{background:var(--card);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13px}
+  .rp-status pre{margin:8px 0 0;max-height:160px;overflow:auto;white-space:pre-wrap;color:var(--muted);font-size:11.5px}
+  .rp-empty{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -6051,6 +6073,91 @@ fpsPanel.innerHTML = `
   </div>
 `;
 panelsEl.appendChild(fpsPanel);
+
+// ===== Aba Reparos =====
+(function setupRepairTab(){
+  const CATS = ["Sistema", "Rede", "Dispositivos", "Aplicativos", "Jogos", "Interface", "Segurança e conta"];
+  const FIXES = [[1,0,"Arquivos do Windows - DISM + SFC","Repara arquivos corrompidos do sistema. Pode demorar bastante."],[2,0,"Windows Update","Zera o cache de atualizações que falham."],[3,0,"Verificar erros no disco","Procura erros no disco do sistema sem reiniciar."],[4,0,"Componentes antigos do Windows","Remove sobras de atualizações antigas."],[5,0,"Serviços essenciais","Religa serviços básicos do Windows."],[6,0,"Hora e data","Sincroniza o relógio com a internet."],[7,0,"Pesquisa do Windows","Reinicia a pesquisa do Windows."],[8,0,"Menu Iniciar","Registra de novo o Menu Iniciar."],[9,0,"Repositório WMI","Verifica e recupera o repositório WMI."],[10,0,"Arquivos temporários","Apaga arquivos temporários."],[11,0,"Instalador MSI","Registra de novo o instalador de programas."],[12,1,"Cache de DNS","Limpa o cache de endereços da internet."],[13,1,"Renovar IP","Pede um IP novo. A internet cai por instantes."],[14,1,"Winsock e TCP/IP","Reseta a pilha de rede. Reinicie depois."],[15,1,"Wi-Fi","Reinicia o serviço de Wi-Fi."],[16,1,"VPN","Reinicia o serviço de VPN."],[17,1,"Rede local e compartilhamento","Religa descoberta de rede e compartilhamento."],[18,1,"Remover proxy","Desativa proxy que ficou configurado."],[19,1,"Firewall - restaurar padrão","Salva um backup e volta o firewall ao padrão."],[20,2,"Bluetooth","Reinicia o serviço de Bluetooth."],[21,2,"Audio","Reinicia os serviços de som."],[22,2,"Permissão do microfone","Libera o microfone para os apps."],[23,2,"Permissão da câmera","Libera a câmera para os apps."],[24,2,"Impressora","Limpa a fila e reinicia a impressão."],[25,2,"USB e dispositivos","Procura dispositivos novamente."],[26,2,"Reiniciar driver de vídeo","Reinicia a placa de vídeo. A tela pisca."],[27,2,"Painel NVIDIA","Reinicia o serviço do painel NVIDIA."],[28,2,"Serviço AMD","Reinicia o serviço da AMD."],[29,3,"Microsoft Store","Registra de novo e limpa o cache da Store."],[30,3,"Apps da Microsoft","Registra Fotos, Calculadora, Paint e Bloco de Notas."],[31,3,"Ferramenta de Captura","Registra de novo a Ferramenta de Captura."],[32,3,"AnyDesk","Reinicia o serviço do AnyDesk."],[33,3,"Logitech G HUB","Fecha e reinicia o G HUB."],[34,3,"Cache do Discord","Fecha o Discord e limpa o cache."],[35,3,"Cache do Spotify","Fecha o Spotify e limpa o cache. Músicas baixadas podem precisar baixar de novo."],[36,3,"Reiniciar OneDrive","Reseta o OneDrive. Ele sincroniza de novo."],[37,3,"Fontes do winget","Restaura as fontes do winget."],[38,4,"Xbox e Gaming Services","Repara serviços do Xbox e abre a ferramenta oficial da Microsoft."],[39,4,"Cache da Steam","Fecha a Steam e limpa o cache da loja."],[40,4,"Epic Games","Fecha a Epic e limpa o cache."],[41,4,"Minecraft Launcher","Registra o launcher e limpa o cache."],[42,4,"GTA e Rockstar Launcher","Reinicia o serviço da Rockstar."],[43,4,"Cache do FiveM","Fecha o FiveM e limpa o cache."],[44,4,"Riot Vanguard","Reativa os serviços do Vanguard. Reinicie depois."],[45,4,"Valorant - CFG e DEP","Liga o CFG no Valorant e ajusta o DEP. Reinicie depois."],[46,4,"FACEIT Anti-Cheat","Reativa o serviço do FACEIT."],[47,4,"Easy Anti-Cheat e BattlEye","Reativa os serviços de anti-cheat."],[48,4,"Cache de shaders","Apaga o cache de shaders. O jogo recria."],[49,5,"Cache de ícones","Recria os ícones. A barra de tarefas pisca."],[50,5,"Cache de miniaturas","Recria as miniaturas. A barra de tarefas pisca."],[51,5,"Explorer e barra de tarefas","Reinicia a área de trabalho e a barra."],[52,5,"Notificações","Liga as notificações do Windows."],[53,5,"Barra de idiomas","Abre o serviço de texto e idiomas."],[54,5,"Papel de parede e temas bloqueados","Desbloqueia papel de parede e temas."],[55,5,"Tela de bloqueio","Remove o bloqueio da tela de bloqueio."],[56,6,"App Segurança do Windows","Registra de novo o app Segurança do Windows."],[57,6,"Atualizar o Defender","Baixa as definições mais novas."],[58,6,"PIN e Windows Hello","Reativa os serviços do PIN."],[59,6,"Login da conta Microsoft","Registra o componente de login Microsoft."],[60,6,"Gerenciador de Tarefas e Regedit bloqueados","Desbloqueia o Gerenciador de Tarefas e o Regedit."],[61,6,"Reativar o controle de conta UAC","Liga de novo o controle de conta. Reinicie depois."]];
+  const btn = document.createElement('button');
+  btn.innerHTML = `${lineIcon('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3 17.7V21h3.3l6.3-6.3a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.9-.7-.7-2.9 3.2-2Z"/>')}<span class="label">Reparos</span>`;
+  btn.dataset.cat = 'reparos';
+  btn.onclick = ()=>{ switchTab('reparos'); const bar = document.querySelector('.bar'); if(bar) bar.style.display = 'none'; };
+  tabsEl.appendChild(btn);
+
+  const panel = document.createElement('div');
+  panel.className = 'panel';
+  panel.id = 'panel-reparos';
+  panel.innerHTML = `
+    <div class="rp-head">
+      <div><h2>Reparos</h2><p>${FIXES.length} correções do Windows, executadas aqui dentro.</p></div>
+      <button type="button" class="rp-btn" id="rpRestore">Criar ponto de restauração</button>
+    </div>
+    <input type="search" class="rp-search" id="rpSearch" placeholder="Pesquisar um reparo..." autocomplete="off">
+    <div class="rp-chips" id="rpChips"></div>
+    <div class="rp-status" id="rpStatus" hidden><b></b><pre></pre></div>
+    <div class="rp-grid" id="rpGrid"></div>`;
+  panelsEl.appendChild(panel);
+
+  const $ = id => panel.querySelector('#' + id);
+  let filter = 'all', open = 0, confirmId = 0, running = -1;
+  let favs = [];
+  try{ favs = JSON.parse(localStorage.getItem('clean.reparos.favs')) || []; }catch(e){}
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  function draw(){
+    const q = norm($('rpSearch').value.trim());
+    const chips = [['all','Todos'],['fav','Favoritos'], ...CATS.map((c,i)=>[String(i), c])];
+    $('rpChips').innerHTML = chips.map(([k,n])=>`<button type="button" data-f="${k}" class="${filter===k?'on':''}">${n}</button>`).join('');
+    const list = FIXES.filter(([id,c,n,d]) => (filter==='all' || (filter==='fav' ? favs.includes(id) : filter===String(c))) && (!q || norm(n+' '+d+' '+CATS[c]).includes(q)));
+    $('rpGrid').innerHTML = list.map(([id,c,n,d])=>`
+      <div class="rp-card ${open===id?'open':''}" data-id="${id}">
+        <div class="rp-row">
+          <span class="rp-num">${String(id).padStart(2,'0')}</span>
+          <span class="rp-name"><b>${n}</b><small>${CATS[c]}</small></span>
+          <button type="button" class="rp-fav ${favs.includes(id)?'on':''}" title="Favorito">${favs.includes(id)?'★':'☆'}</button>
+        </div>
+        ${open===id ? `<p>${d}</p><button type="button" class="rp-btn main" ${running>=0?'disabled':''}>${running===id?'Executando...':confirmId===id?'Confirmar? Apps relacionados podem fechar':'Executar'}</button>` : ''}
+      </div>`).join('') || '<p class="rp-empty">Nenhum reparo encontrado.</p>';
+    $('rpRestore').disabled = running >= 0;
+  }
+
+  async function run(id, name){
+    const box = $('rpStatus'), title = box.querySelector('b'), log = box.querySelector('pre');
+    box.hidden = false; log.textContent = '';
+    if(!window.__TAURI__){ title.textContent = 'Os reparos só funcionam no app instalado.'; return; }
+    running = id; title.textContent = `Executando: ${name}... não feche o app.`; draw();
+    try{
+      const out = await window.__TAURI__.core.invoke('run_repair', { id });
+      title.textContent = `Finalizado: ${name}. Confira o resultado abaixo.`;
+      log.textContent = out || 'O Windows não retornou mensagens.';
+    }catch(err){
+      title.textContent = `Falhou: ${name}`;
+      log.textContent = String(err);
+    }
+    running = -1; draw();
+    box.scrollIntoView({ block:'nearest', behavior:'smooth' });
+  }
+
+  $('rpSearch').addEventListener('input', draw);
+  $('rpRestore').onclick = ()=>run(0, 'Ponto de restauração');
+  $('rpChips').onclick = e=>{ const b = e.target.closest('button'); if(b){ filter = b.dataset.f; draw(); } };
+  $('rpGrid').onclick = e=>{
+    const card = e.target.closest('.rp-card'); if(!card) return;
+    const id = Number(card.dataset.id);
+    if(e.target.closest('.rp-fav')){
+      favs = favs.includes(id) ? favs.filter(x=>x!==id) : [...favs, id];
+      try{ localStorage.setItem('clean.reparos.favs', JSON.stringify(favs)); }catch(err){}
+    } else if(e.target.closest('.rp-btn')){
+      if(confirmId !== id){ confirmId = id; }
+      else { confirmId = 0; run(id, FIXES[id-1][2]); return; }
+    } else if(e.target.closest('.rp-row')){
+      open = open===id ? 0 : id; confirmId = 0;
+    }
+    draw();
+  };
+  draw();
+})();
+
 
 (function(){
   const PF_KEY = 'flux_perf_runs_v1';
@@ -13143,6 +13250,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.141', date:'26/12/2026', items:[
+    '<b>Nova aba Reparos</b>: 61 correções do Windows com busca, categorias e favoritos, executadas dentro do CLEAN.' ] },
   { v:'1.1.140', date:'22/12/2026', items:[
     '<b>CPU e GPU da pílula agora seguem o Gerenciador de Tarefas</b>: achei a causa das diferenças grandes. Os contadores do Windows calculam a média desde a última leitura, e o app lia esses contadores de mais de um lugar ao mesmo tempo (laço principal, pílula e painéis), cada um zerando a janela do outro. A pílula recebia médias de janelas curtas e aleatórias, que em jogo oscilam muito. Agora todas as telas dividem a mesma leitura de 1 segundo.' ] },
   { v:'1.1.139', date:'20/12/2026', items:[

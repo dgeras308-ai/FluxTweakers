@@ -8965,6 +8965,71 @@ async fn amd_smu_set_limits(ppt_w: u32, tdc_a: u32, edc_a: u32, scalar: Option<u
     .map_err(|e| format!("Falha interna: {e}"))?
 }
 
+// ===== Aba Reparos: roda as correções embutidas sem abrir janela =====
+// O front só manda o número da correção; nenhum comando vem de fora.
+const REPARO_BAT: &str = include_str!("reparos.bat");
+static REPARO_OCUPADO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(target_os = "windows")]
+fn run_repair_blocking(id: u8) -> Result<String, String> {
+    use std::io::Write;
+    // C:\Windows\Temp: um programa sem administrador não consegue trocar o arquivo criado aqui.
+    let dir = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into())).join("Temp");
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let script = dir.join(format!("clean-reparo-{}-{}.bat", std::process::id(), stamp));
+    let log = script.with_extension("log");
+    let text = REPARO_BAT.replace("\r\n", "\n").replace('\n', "\r\n");
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&script)
+        .and_then(|mut f| f.write_all(text.as_bytes()))
+        .map_err(|e| format!("Não consegui preparar o reparo (abra o CLEAN como administrador): {e}"))?;
+    // Saída vai para arquivo: com pipe, um programa aberto pelo reparo (ex.: explorer) travaria a espera.
+    let out = fs::File::create(&log).map_err(|e| e.to_string())?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    let status = Command::new("cmd")
+        .arg("/d")
+        .arg("/c")
+        .arg(&script)
+        .arg("run")
+        .arg(id.to_string())
+        .stdin(std::process::Stdio::null())
+        .stdout(out)
+        .stderr(err)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+    let bytes = fs::read(&log).unwrap_or_default();
+    let _ = fs::remove_file(&script);
+    let _ = fs::remove_file(&log);
+    status.map_err(|e| format!("Não consegui executar: {e}"))?;
+    let clean = String::from_utf8_lossy(&bytes).replace('\0', "").replace("\r\n", "\n").replace('\r', "\n");
+    let skip = clean.chars().count().saturating_sub(4000);
+    Ok(clean.chars().skip(skip).collect::<String>().trim().to_string())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_repair_blocking(_id: u8) -> Result<String, String> {
+    Err("Só funciona no Windows".into())
+}
+
+#[tauri::command]
+async fn run_repair(id: u8) -> Result<String, String> {
+    use std::sync::atomic::Ordering;
+    if id > 61 {
+        return Err("Correção desconhecida".into());
+    }
+    if REPARO_OCUPADO.swap(true, Ordering::SeqCst) {
+        return Err("Já tem um reparo rodando. Espere terminar.".into());
+    }
+    let result = tauri::async_runtime::spawn_blocking(move || run_repair_blocking(id)).await;
+    REPARO_OCUPADO.store(false, Ordering::SeqCst);
+    result.map_err(|e| e.to_string())?
+}
+
 fn main() {
     #[cfg(target_os = "windows")]
     {
@@ -8980,7 +9045,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, hud_sensors_info, hud_cpu_classic, hud_fullscreen_state, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![run_repair, hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, hud_sensors_info, hud_cpu_classic, hud_fullscreen_state, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));
