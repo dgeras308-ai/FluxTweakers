@@ -10,6 +10,8 @@ use sysinfo::{Disks, ProcessesToUpdate, System};
 use tauri::State;
 use tauri::Manager;
 use tauri::Emitter;
+#[cfg(target_os = "windows")]
+mod etw_fps;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -5503,6 +5505,8 @@ fn pm_col(cols: &[&str], names: &[&str]) -> Option<usize> {
 
 /// Ao sair do app: encerra o PresentMon e o leitor de sensores.
 fn app_shutdown_cleanup() {
+    #[cfg(target_os = "windows")]
+    etw_fps::stop();
     pm_kill();
 }
 
@@ -6149,6 +6153,7 @@ async fn hud_fps_start() -> Result<bool, String> {
     tokio::task::spawn_blocking(|| -> Result<bool, String> {
         #[cfg(target_os = "windows")]
         {
+            etw_fps::start();
             pm_start()
         }
         #[cfg(not(target_os = "windows"))]
@@ -6374,12 +6379,44 @@ fn pm_detail(name: &str) -> (Vec<f64>, Option<f64>) {
     (recent, Some((1000.0 / p99).round()))
 }
 
+/// FPS pelo ETW: janela em foco; sem quadros dela, o programa que mais usa a GPU ou o último jogo.
+fn etw_best(fg: u32) -> Option<serde_json::Value> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::sync::atomic::Ordering;
+        let own_exe = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()))
+            .unwrap_or_default();
+        let candidates = [fg, hud_top_gpu_pid().unwrap_or(0), PM_LAST_GAME.load(Ordering::Relaxed)];
+        for pid in candidates {
+            if pid == 0 || pid == std::process::id() {
+                continue;
+            }
+            let Some(name) = etw_fps::process_name(pid) else { continue };
+            if hud_is_not_game(&name.to_lowercase(), &own_exe) {
+                continue;
+            }
+            if let Some(s) = etw_fps::stats(pid) {
+                PM_LAST_GAME.store(pid, Ordering::Relaxed);
+                return Some(serde_json::json!({ "fps": s.fps.round(), "app": name, "frametime": s.frametime, "low1": s.low1.round(), "ft": s.recent, "src": "etw" }));
+            }
+        }
+    }
+    let _ = fg;
+    None
+}
+
 /// FPS atual medido pelo PresentMon embutido.
 #[tauri::command]
 async fn hud_fps(own: Option<bool>) -> serde_json::Value {
     // o FPS vem sempre do medidor do próprio CLEAN (PresentMon embutido); o parâmetro fica só por compatibilidade
     let _ = own;
     let fg = pm_foreground_pid();
+    // primeiro o ETW direto (método do Reset Explode); o PresentMon fica de reserva
+    if let Some(v) = etw_best(fg) {
+        return v;
+    }
     match pm_best_fps(fg) {
         Some((f, n)) => {
             let (ft, low1) = pm_detail(&n);

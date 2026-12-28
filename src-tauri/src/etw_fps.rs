@@ -1,0 +1,122 @@
+//! FPS pelo ETW, sem injetar nada no jogo. Portado de FrameMonitor.cs do Reset Explode
+//! (MIT, (c) 2026 Gustavo; licença completa em THIRD-PARTY-NOTICES.md).
+use ferrisetw::{provider::Provider, schema_locator::SchemaLocator, trace::UserTrace, EventRecord};
+use std::collections::{HashMap, VecDeque};
+use std::sync::Mutex;
+use std::time::Instant;
+
+const SESSION: &str = "CLEAN-Frames";
+const DXGI: &str = "CA11C036-0102-4A2D-A6AD-F03CFED5D3C9";
+const D3D9: &str = "783ACA0A-790E-4D7F-8451-AA850511C6B9";
+const HISTORY_MS: f64 = 10_000.0;
+
+/// pid -> (instantes dos Present em ms, quando chegou o último evento)
+static PRESENTS: Mutex<Option<HashMap<u32, (VecDeque<f64>, Instant)>>> = Mutex::new(None);
+static TRACE: Mutex<Option<UserTrace>> = Mutex::new(None);
+
+pub struct Stats {
+    pub fps: f64,
+    pub frametime: f64,
+    pub low1: f64,
+    pub recent: Vec<f64>,
+}
+
+fn record(pid: u32, ms: f64) {
+    if let Ok(mut g) = PRESENTS.lock() {
+        let map = g.get_or_insert_with(HashMap::new);
+        let entry = map.entry(pid).or_insert_with(|| (VecDeque::new(), Instant::now()));
+        entry.0.push_back(ms);
+        while entry.0.front().map(|t| *t < ms - HISTORY_MS).unwrap_or(false) {
+            entry.0.pop_front();
+        }
+        entry.1 = Instant::now();
+    }
+}
+
+fn provider(guid: &str, present_id: u16) -> Provider {
+    Provider::by_guid(guid)
+        .add_callback(move |r: &EventRecord, _: &SchemaLocator| {
+            if r.event_id() == present_id {
+                // relógio do evento em unidades de 100 ns
+                record(r.process_id(), r.raw_timestamp() as f64 / 10_000.0);
+            }
+        })
+        .build()
+}
+
+/// Liga a escuta (precisa de administrador). Se falhar, o overlay continua usando o PresentMon.
+pub fn start() {
+    let Ok(mut trace) = TRACE.lock() else { return };
+    if trace.is_some() {
+        return;
+    }
+    // derruba uma sessão antiga com o mesmo nome (app fechado à força)
+    let _ = ferrisetw::trace::stop_trace_by_name(SESSION);
+    *trace = UserTrace::new()
+        .named(SESSION.to_string())
+        .enable(provider(DXGI, 42))
+        .enable(provider(D3D9, 1))
+        .start_and_process()
+        .ok();
+}
+
+pub fn stop() {
+    if let Ok(mut trace) = TRACE.lock() {
+        if let Some(t) = trace.take() {
+            let _ = t.stop();
+        }
+    }
+}
+
+/// Mesmas contas do Reset Explode: FPS do último segundo e 1% low pelo percentil 99 dos últimos 10 s.
+pub fn stats(pid: u32) -> Option<Stats> {
+    let ts: Vec<f64> = {
+        let g = PRESENTS.lock().ok()?;
+        let (q, seen) = g.as_ref()?.get(&pid)?;
+        if q.len() < 3 || seen.elapsed().as_secs_f64() > 2.0 {
+            return None;
+        }
+        q.iter().copied().collect()
+    };
+    let last = *ts.last()?;
+    let first = ts.iter().position(|t| *t >= last - 1000.0)?;
+    let span = last - ts[first];
+    let frames = ts.len() - 1 - first;
+    if span <= 0.0 || frames == 0 {
+        return None;
+    }
+    let fps = frames as f64 * 1000.0 / span;
+    let times: Vec<f64> = ts.windows(2).map(|w| w[1] - w[0]).collect();
+    let mut sorted = times.clone();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let p99 = sorted[((sorted.len() as f64 * 0.99) as usize).min(sorted.len() - 1)];
+    let low1 = if p99 > 0.0 { 1000.0 / p99 } else { 0.0 };
+    let recent = times[times.len().saturating_sub(120)..].to_vec();
+    Some(Stats { fps, frametime: 1000.0 / fps, low1, recent })
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> isize;
+    fn QueryFullProcessImageNameW(process: isize, flags: u32, name: *mut u16, size: *mut u32) -> i32;
+    fn CloseHandle(handle: isize) -> i32;
+}
+
+/// Nome do .exe de um processo.
+pub fn process_name(pid: u32) -> Option<String> {
+    unsafe {
+        let h = OpenProcess(0x1000, 0, pid);
+        if h == 0 {
+            return None;
+        }
+        let mut buf = [0u16; 520];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len);
+        CloseHandle(h);
+        if ok == 0 {
+            return None;
+        }
+        let path = String::from_utf16_lossy(&buf[..len as usize]);
+        path.rsplit('\\').next().map(|s| s.to_string())
+    }
+}

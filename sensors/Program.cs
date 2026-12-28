@@ -17,6 +17,17 @@ namespace ClearSensors
         }
 
         // Procura o sensor pelo nome, na ordem de preferência; se nenhum casar, devolve o primeiro do tipo.
+        // "Core #3", "CPU Core #3" ou "CPU Core #3 Thread #1" -> "3"
+        private static string CoreNumber(string name)
+        {
+            int i = name.IndexOf("Core #", StringComparison.OrdinalIgnoreCase);
+            if (i < 0) return null;
+            string rest = name.Substring(i + 6);
+            int end = 0;
+            while (end < rest.Length && char.IsDigit(rest[end])) end++;
+            return end == 0 ? null : rest.Substring(0, end);
+        }
+
         private static float? Pick(IHardware hw, SensorType type, string[] prefer)
         {
             foreach (string p in prefer)
@@ -121,15 +132,26 @@ namespace ClearSensors
                         cT = Pick(hw, SensorType.Temperature, new[] { "CPU Package", "Core (Tctl/Tdie)", "Core (Tdie)", "Core (Tctl)", "Core Max", "Tctl", "Tdie" });
                         cL = Pick(hw, SensorType.Load, new[] { "CPU Total" });
                         cP = Pick(hw, SensorType.Power, new[] { "CPU Package", "Package" });
-                        float sum = 0f; int n = 0;
+                        // clock só dos núcleos com carga >= 10% (como no Reset Explode): núcleo parado derruba a média
+                        var load = new System.Collections.Generic.Dictionary<string, float>();
                         foreach (ISensor s in hw.Sensors)
                         {
-                            if (s.SensorType == SensorType.Clock && s.Value.HasValue && s.Name.StartsWith("Core #", StringComparison.OrdinalIgnoreCase))
+                            string k = CoreNumber(s.Name);
+                            if (k != null && s.SensorType == SensorType.Load && s.Value.HasValue)
+                                load[k] = load.ContainsKey(k) ? Math.Max(load[k], s.Value.Value) : s.Value.Value;
+                        }
+                        float sum = 0f, busy = 0f; int n = 0, nb = 0;
+                        foreach (ISensor s in hw.Sensors)
+                        {
+                            string k = CoreNumber(s.Name);
+                            if (k != null && s.SensorType == SensorType.Clock && s.Value.HasValue)
                             {
                                 sum += s.Value.Value; n++;
+                                if (load.ContainsKey(k) && load[k] >= 10f) { busy += s.Value.Value; nb++; }
                             }
                         }
-                        if (n > 0) cC = sum / n;
+                        if (nb > 0) cC = busy / nb;
+                        else if (n > 0) cC = sum / n;
                     }
                     else if (hw.HardwareType == HardwareType.GpuAmd || hw.HardwareType == HardwareType.GpuNvidia || hw.HardwareType == HardwareType.GpuIntel)
                     {
