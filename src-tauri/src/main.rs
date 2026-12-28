@@ -6401,15 +6401,6 @@ fn pm_best_fps(fg: u32) -> Option<(f64, String)> {
         PM_LAST_GAME.store(fg, Ordering::Relaxed);
         return Some(r);
     }
-    #[cfg(target_os = "windows")]
-    {
-        if let Some(top) = hud_top_gpu_pid() {
-            if let Some(r) = pm_fps_for_pid(top) {
-                PM_LAST_GAME.store(top, Ordering::Relaxed);
-                return Some(r);
-            }
-        }
-    }
     let last = PM_LAST_GAME.load(Ordering::Relaxed);
     if last != 0 && last != fg {
         return pm_fps_for_pid(last);
@@ -6435,6 +6426,23 @@ fn pm_detail(name: &str) -> (Vec<f64>, Option<f64>) {
     // percentil 99 do tempo de quadro (a lista está do maior para o menor), como no Reset Explode
     let p99 = all[all.len() / 100];
     (recent, Some((1000.0 / p99).round()))
+}
+
+/// Programas que o próprio Windows (Barra de Jogos) já reconheceu como jogo.
+#[cfg(target_os = "windows")]
+fn hud_windows_games(path: &str) -> bool {
+    static CACHE: Mutex<Option<(std::time::Instant, String)>> = Mutex::new(None);
+    let Ok(mut c) = CACHE.lock() else { return false };
+    if c.as_ref().map(|(t, _)| t.elapsed().as_secs() > 30).unwrap_or(true) {
+        let mut cmd = Command::new("reg");
+        cmd.args(["query", "HKCU\\System\\GameConfigStore\\Children", "/s", "/v", "MatchedExeFullPath"]);
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        let text = cmd.output().map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase()).unwrap_or_default();
+        *c = Some((std::time::Instant::now(), text));
+    }
+    c.as_ref()
+        .map(|(_, text)| text.lines().any(|l| l.trim_end().ends_with(path)))
+        .unwrap_or(false)
 }
 
 /// O overlay só mede jogo: pasta de loja/jogo conhecido, ou programa em foco cobrindo a tela inteira.
@@ -6466,7 +6474,7 @@ fn hud_is_game(pid: u32) -> bool {
         if NOT.iter().any(|x| name.contains(x)) {
             return false;
         }
-        let known = FOLDERS.iter().any(|x| path.contains(x)) || EXES.iter().any(|x| name.contains(x));
+        let known = FOLDERS.iter().any(|x| path.contains(x)) || EXES.iter().any(|x| name.contains(x)) || hud_windows_games(&path);
         let Ok(mut seen) = SEEN.lock() else { return known };
         if known || seen.contains(&pid) {
             return true;
@@ -6488,6 +6496,10 @@ fn hud_covers_screen(pid: u32) -> bool {
     }
     unsafe {
         let hwnd = GetForegroundWindow();
+        // overlay de outro programa (clique atravessa ou janela de ferramenta) não é jogo
+        if GetWindowLongW(hwnd, -20) & (0x20 | 0x80) != 0 {
+            return false;
+        }
         let mut r = [0i32; 4];
         let mut info = HudMonitorInfo { size: std::mem::size_of::<HudMonitorInfo>() as u32, ..Default::default() };
         if GetWindowRect(hwnd, &mut r) == 0 || GetMonitorInfoW(MonitorFromWindow(hwnd, 2), &mut info) == 0 {
@@ -6507,7 +6519,7 @@ fn etw_best(fg: u32) -> Option<serde_json::Value> {
             .ok()
             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()))
             .unwrap_or_default();
-        let candidates = [fg, hud_top_gpu_pid().unwrap_or(0), PM_LAST_GAME.load(Ordering::Relaxed)];
+        let candidates = [fg, PM_LAST_GAME.load(Ordering::Relaxed)];
         for pid in candidates {
             if pid == 0 || pid == std::process::id() {
                 continue;
