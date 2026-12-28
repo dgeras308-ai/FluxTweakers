@@ -3326,6 +3326,10 @@
   @media (min-width:901px){
     aside.sidebar:not(.sidebar-compact){max-height:calc(100vh - 148px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;}
   }
+
+  /* barras de rolagem invisíveis: a rodinha continua funcionando */
+  *{scrollbar-width:none !important;}
+  *::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important;}
 </style>
 </head>
 <body>
@@ -13459,6 +13463,7 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.160', date:'28/12/2026', items:[ 'Barras de rolagem <b>invisíveis</b> no app inteiro.' ] },
   { v:'1.1.159', date:'28/12/2026', items:[
     '<b>RivaTuner integrado</b>: instala o oficial com um clique, abre sozinho com o overlay e usa o FPS medido por ele.' ] },
   { v:'1.1.158', date:'28/12/2026', items:[
