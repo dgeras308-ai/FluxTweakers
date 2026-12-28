@@ -6096,6 +6096,7 @@ fpsPanel.innerHTML = `
         <button type="button" class="pf-btn" id="hudCmpCopy" style="margin-top:10px">Copiar texto</button>
         <button type="button" class="pf-btn" id="hudLogCopy" style="margin-top:10px">Copiar o último teste (5 min)</button>
       </details>
+      <button type="button" class="pf-btn" id="hudRtss" hidden style="margin:10px 0">Instalar RivaTuner (FPS exato e tela cheia)</button>
       <div class="hud-pos" id="hudStyle">
         <button type="button" data-style="pill">Pílula</button>
         <button type="button" data-style="panel">Painel completo</button>
@@ -13338,6 +13339,25 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
+// ---------- Overlay: instalar o RivaTuner oficial ----------
+(function(){
+  const btn = ()=>document.getElementById('hudRtss');
+  async function check(){
+    if(!window.__TAURI__ || !btn() || btn().disabled) return;
+    try{ btn().hidden = await window.__TAURI__.core.invoke('hud_rtss_installed'); }catch(e){}
+  }
+  setTimeout(check, 1500);
+  document.addEventListener('click', async e=>{
+    const b = e.target.closest && e.target.closest('#hudRtss');
+    if(!b || b.disabled) return;
+    const label = b.textContent;
+    b.disabled = true; b.textContent = 'Instalando... pode demorar um pouco';
+    try{ await window.__TAURI__.core.invoke('hud_rtss_install'); showToast('RivaTuner instalado. Reabra o jogo.'); b.hidden = true; }
+    catch(err){ showToast(String(err), 'error'); }
+    b.disabled = false; b.textContent = label;
+  });
+})();
+
 // ---------- Overlay: itens do painel ----------
 (function(){
   const off = ()=>{ try{ return JSON.parse(localStorage.getItem('fx_hud_off') || '["low","graph","game"]'); }catch(e){ return []; } };
@@ -13439,6 +13459,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.159', date:'28/12/2026', items:[
+    '<b>RivaTuner integrado</b>: instala o oficial com um clique, abre sozinho com o overlay e usa o FPS medido por ele.' ] },
   { v:'1.1.158', date:'28/12/2026', items:[
     '<b>Overlay</b>: FPS não dobra mais, clock da CPU corrigido, painel enxuto e, com o RivaTuner aberto, desenhado dentro do jogo (tela cheia).' ] },
   { v:'1.1.157', date:'27/12/2026', items:[ '<b>F11</b> liga e desliga a tela cheia, e o painel ocupa a tela toda.' ] },

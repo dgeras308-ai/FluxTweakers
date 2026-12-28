@@ -81,3 +81,77 @@ unsafe fn write(base: *mut u8, text: &str, pid: u32) -> bool {
     std::ptr::write_unaligned(base.add(32) as *mut u32, frame);
     !text.is_empty() && pid != 0 && (0..app_count).any(|i| read(base, app_off + i * app_size) == pid)
 }
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetTickCount() -> u32;
+}
+
+/// (FPS, tempo de quadro em ms) medidos pelo RivaTuner dentro do programa `pid`.
+/// É o mesmo número que o MSI Afterburner mostra.
+pub fn fps(pid: u32) -> Option<(f64, f64)> {
+    if pid == 0 {
+        return None;
+    }
+    let name: Vec<u16> = "RTSSSharedMemoryV2\0".encode_utf16().collect();
+    unsafe {
+        let mapping = OpenFileMappingW(0x4, 0, name.as_ptr());
+        if mapping == 0 {
+            return None;
+        }
+        let base = MapViewOfFile(mapping, 0x4, 0, 0, 0);
+        let mut result = None;
+        if !base.is_null() && read(base, 0) == SIGNATURE && read(base, 4) >= 0x0002_0000 {
+            let (size, off, count) = (read(base, 8) as usize, read(base, 12) as usize, read(base, 16) as usize);
+            for i in 0..count {
+                // vaga: pid, nome[260], flags, time0, time1, quadros, tempo do quadro (µs)
+                let e = off + i * size;
+                if size < 284 || read(base, e) != pid {
+                    continue;
+                }
+                let (t0, t1) = (read(base, e + 268), read(base, e + 272));
+                let (frames, us) = (read(base, e + 276), read(base, e + 280));
+                if t1 > t0 && frames > 0 && GetTickCount().wrapping_sub(t1) < 2000 {
+                    let fps = frames as f64 * 1000.0 / (t1 - t0) as f64;
+                    let ms = if us > 0 { us as f64 / 1000.0 } else { 1000.0 / fps };
+                    result = Some((fps, ms));
+                }
+                break;
+            }
+        }
+        if !base.is_null() {
+            UnmapViewOfFile(base);
+        }
+        CloseHandle(mapping);
+        result
+    }
+}
+
+pub fn installed_path() -> Option<std::path::PathBuf> {
+    ["ProgramFiles(x86)", "ProgramFiles"]
+        .iter()
+        .filter_map(|v| std::env::var_os(v))
+        .map(|d| std::path::PathBuf::from(d).join("RivaTuner Statistics Server").join("RTSS.exe"))
+        .find(|p| p.exists())
+}
+
+fn running() -> bool {
+    let name: Vec<u16> = "RTSSSharedMemoryV2\0".encode_utf16().collect();
+    unsafe {
+        let mapping = OpenFileMappingW(0x4, 0, name.as_ptr());
+        if mapping != 0 {
+            CloseHandle(mapping);
+        }
+        mapping != 0
+    }
+}
+
+/// Abre o RivaTuner instalado, se ainda não estiver aberto.
+pub fn start() {
+    if running() {
+        return;
+    }
+    if let Some(exe) = installed_path() {
+        let _ = std::process::Command::new(&exe).current_dir(exe.parent().unwrap_or(&exe)).spawn();
+    }
+}

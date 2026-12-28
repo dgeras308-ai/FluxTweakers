@@ -5270,6 +5270,8 @@ async fn hud_show(app: tauri::AppHandle, pos: String, style: Option<String>) -> 
     hud_place(&win, &pos, style.as_deref())?;
     hud_hotkey(app.clone());
     hud_free_fullscreen();
+    #[cfg(target_os = "windows")]
+    rtss::start();
     win.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
     win.set_always_on_top(true).map_err(|e| e.to_string())?;
     win.show().map_err(|e| e.to_string())?;
@@ -5430,6 +5432,37 @@ async fn hud_rtss(app: tauri::AppHandle, text: String) -> bool {
         let _ = (app, text);
         false
     }
+}
+
+#[tauri::command]
+fn hud_rtss_installed() -> bool {
+    #[cfg(target_os = "windows")]
+    return rtss::installed_path().is_some();
+    #[cfg(not(target_os = "windows"))]
+    false
+}
+
+/// Instala o RivaTuner oficial pelo winget (o autor não permite distribuir junto do app).
+#[tauri::command]
+async fn hud_rtss_install() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        return tauri::async_runtime::spawn_blocking(|| {
+            let mut cmd = Command::new("winget");
+            cmd.args(["install", "-e", "--id", "Guru3D.RTSS", "--silent", "--accept-source-agreements", "--accept-package-agreements"]);
+            cmd.creation_flags(CREATE_NO_WINDOW);
+            let status = cmd.status().map_err(|e| format!("Não achei o winget: {e}"))?;
+            if rtss::installed_path().is_none() {
+                return Err(format!("O winget não conseguiu instalar (código {:?}). Instale pelo site da Guru3D.", status.code()));
+            }
+            rtss::start();
+            Ok(())
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "windows"))]
+    Err("Só funciona no Windows".into())
 }
 
 #[tauri::command]
@@ -6435,7 +6468,17 @@ async fn hud_fps(own: Option<bool>) -> serde_json::Value {
     let _ = own;
     let fg = pm_foreground_pid();
     // primeiro o ETW direto (método do Reset Explode); o PresentMon fica de reserva
-    if let Some(v) = etw_best(fg) {
+    let mut etw = etw_best(fg);
+    // com o RivaTuner dentro do jogo, FPS e tempo de quadro são os dele (iguais aos do Afterburner)
+    #[cfg(target_os = "windows")]
+    if let Some((f, ms)) = rtss::fps(fg) {
+        let name = etw_fps::process_name(fg).unwrap_or_default();
+        let v = etw.get_or_insert_with(|| serde_json::json!({ "ft": [] }));
+        v["fps"] = serde_json::json!(f.round());
+        v["frametime"] = serde_json::json!(ms);
+        v["app"] = serde_json::json!(name);
+    }
+    if let Some(v) = etw {
         return v;
     }
     match pm_best_fps(fg) {
@@ -9257,7 +9300,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(SysState(Mutex::new(System::new_all())))
         .manage(PdhState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![run_repair, hud_rtss, hud_keep, hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, hud_sensors_info, hud_cpu_classic, hud_fullscreen_state, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
+        .invoke_handler(tauri::generate_handler![run_repair, hud_rtss_installed, hud_rtss_install, hud_rtss, hud_keep, hud_show, hud_close, hud_status, gpu_telemetry, hud_cpu_sample, hud_fps_start, hud_fps, hud_fps_debug, hud_sensors_start, hud_sensors, hud_sensors_info, hud_cpu_classic, hud_fullscreen_state, presentmon_status, presentmon_install, relaunch_as_admin, tray_show_main, tray_hide, tray_quit, tray_clean_cache, run_bat_script, run_bat_script_wait, perf_scan, end_processes, get_system_stats, setup_ram_cleaner, run_ram_clean, get_hardware_info, get_ram_details, run_diagnostics, scan_installed_games, analyze_game, apply_game_graphics_preset, run_deep_scan, get_close_behavior, set_close_behavior, get_autostart_enabled, set_autostart_enabled, list_power_plans, extract_fluxtweakers_plan_file, kill_processes_by_name, set_power_plan, apptuner_overview, apptuner_action, apptuner_set_priority, apptuner_open, apptuner_icons, apptuner_pick_exe, apptuner_optimize_step, apptuner_startup_list, apptuner_startup_toggle, apptuner_set_affinity, dns_overview, dns_benchmark, dns_probe_provider, dns_apply, dns_restore, get_machine_id, game_pc_profile, game_analyze, gamecfg_list, gamecfg_step, gamecfg_preview, game_windows_tweak, gamecfg_open, gamecfg_restore, game_icons, input_read, input_step, display_step, overlay_step, overlay_close, overlay_status, rawaccel_status, rawaccel_step, rawaccel_restore, rawaccel_open, rawaccel_open_download, perf_bench_step, perf_top_processes, debloat_list, debloat_remove, profile_scan, game_session_start, game_session_stop, game_session_sample, audit_registry, audit_powercfg, power_status, cpu_live_start, cpu_live_stop, cpu_live_sample, cpu_stress_start, cpu_stress_stop, open_url, steam_lookup, oc_status, oc_telemetry, oc_set_power, oc_set_undervolt, oc_restore, oc_close, amd_set_pstate, amd_restore, amd_set_boost, oc_set_voltage_planes, amd_smu_status, amd_smu_set_limits])
         .setup(|app| {
             let close_to_tray = load_close_behavior(&app.handle());
             app.manage(CloseBehaviorState(Mutex::new(close_to_tray)));
