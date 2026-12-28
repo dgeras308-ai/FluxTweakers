@@ -9565,10 +9565,10 @@ Object.assign(GM_PIPE_ICON, {
 });
 
 const MK_RA_DEFAULT = { mode:'classic', sens:1.0, accel:0.05, cap:3.6, offset:20, power:3.3, limit:2.0 };
-const MK_XH_DEFAULT = { style:'cross', color:'#00ff66', size:18, thick:2, gap:5, outline:true, opacity:100, dot:false, dotSize:3, x:0, y:0, img:null, enabled:false };
+const MK_XH_DEFAULT = { style:'cross', color:'#00ff66', size:18, thick:2, gap:5, outline:true, opacity:100, sx:100, sy:100, rot:0, dot:false, dotSize:3, x:0, y:0, img:null, enabled:false };
 const MK_DISP_DEFAULT = { sat:1, bright:0, contrast:1, active:false };
 const MK_RA_MODES = { classic:'Classic', linear:'Linear', natural:'Natural', off:'Desligado', noaccel:'Sem aceleração' };
-const MK_XH_STYLES = { cross:'Cruz', dot:'Ponto', circle:'Círculo', crossdot:'Cruz + ponto', image:'Imagem' };
+const MK_XH_STYLES = { cross:'Cruz', dot:'Ponto', circle:'Círculo / Oval', crossdot:'Cruz + ponto', image:'Imagem' };
 
 function mkLoad(key, def){
   try{ const v = JSON.parse(safeLocalGet2(key) || 'null'); return v && typeof v === 'object' ? { ...def, ...v } : { ...def }; }catch(e){ return { ...def }; }
@@ -9616,17 +9616,18 @@ function mkCurveSvg(p){
 // ---------- mira (um único desenho, usado na prévia e na janela do overlay) ----------
 function mkCrosshairSvg(c, view){
   const cx = 210 + (c.x || 0), cy = 210 + (c.y || 0), col = c.color, t = c.thick, g = c.gap, s = c.size;
-  const out = c.outline ? '#000' : null;
+  const out = c.outline ? '#000' : null, kx = (c.sx || 100) / 100, ky = (c.sy || 100) / 100;
   const line = (x1, y1, x2, y2) => (out ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${out}" stroke-width="${t + 2}" stroke-linecap="butt"/>` : '') + `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${t}" stroke-linecap="butt"/>`;
   const dot = r => (out ? `<circle cx="${cx}" cy="${cy}" r="${r + 1}" fill="${out}"/>` : '') + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}"/>`;
   let body = '';
-  const cross = () => line(cx - g - s, cy, cx - g, cy) + line(cx + g, cy, cx + g + s, cy) + line(cx, cy - g - s, cx, cy - g) + line(cx, cy + g, cx, cy + g + s);
+  const cross = () => line(cx - (g + s)*kx, cy, cx - g*kx, cy) + line(cx + g*kx, cy, cx + (g + s)*kx, cy) + line(cx, cy - (g + s)*ky, cx, cy - g*ky) + line(cx, cy + g*ky, cx, cy + (g + s)*ky);
   if(c.style === 'cross' || c.style === 'crossdot') body += cross();
-  if(c.style === 'circle') body += (out ? `<circle cx="${cx}" cy="${cy}" r="${s}" fill="none" stroke="${out}" stroke-width="${t + 2}"/>` : '') + `<circle cx="${cx}" cy="${cy}" r="${s}" fill="none" stroke="${col}" stroke-width="${t}"/>`;
+  const ell = (stroke, w) => `<ellipse cx="${cx}" cy="${cy}" rx="${s*kx}" ry="${s*ky}" fill="none" stroke="${stroke}" stroke-width="${w}"/>`;
+  if(c.style === 'circle') body += (out ? ell(out, t + 2) : '') + ell(col, t);
   if(c.style === 'dot') body += dot(Math.max(1, s / 4));
   if(c.style === 'crossdot' || (c.dot && c.style !== 'dot' && c.style !== 'image')) body += dot(c.dotSize);
-  if(c.style === 'image' && c.img){ const h = s * 2; body += `<image href="${c.img}" x="${cx - h / 2}" y="${cy - h / 2}" width="${h}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`; }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view || '0 0 420 420'}" width="100%" height="100%"><g opacity="${(c.opacity || 100) / 100}">${body}</g></svg>`;
+  if(c.style === 'image' && c.img){ const w = s * 2 * kx, h = s * 2 * ky; body += `<image href="${c.img}" x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" preserveAspectRatio="none"/>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view || '0 0 420 420'}" width="100%" height="100%"><g opacity="${(c.opacity || 100) / 100}" transform="rotate(${c.rot || 0} ${cx} ${cy})">${body}</g></svg>`;
 }
 
 // ---------- fluxo animado genérico (mesmo visual dos outros painéis) ----------
@@ -9777,26 +9778,29 @@ function mkRenderRa(){
 }
 
 // ---------- editor: MIRA ----------
+// mira grande (ou esticada) usa a área inteira na prévia, pra não cortar
+function mkXhView(c){ return (c.size + (c.gap || 0)) * Math.max(c.sx || 100, c.sy || 100) / 100 > 95 ? '0 0 420 420' : '110 110 200 200'; }
 function mkXhSync(){
   const c = MK.xh;
   mkSave('fx_crosshair', c);
   safeLocalSet2('fx_crosshair_svg', MK.overlayOn || c.enabled ? mkCrosshairSvg(c) : '');
   const pv = document.getElementById('mkXhPreview');
-  if(pv) pv.innerHTML = mkCrosshairSvg(c, '110 110 200 200');
+  if(pv) pv.innerHTML = mkCrosshairSvg(c, mkXhView(c));
 }
 function mkRenderXh(){
   const c = MK.xh;
   const img = c.style === 'image';
   return `<div class="gm-card">
     <div class="gm-section-head"><div><h3>Overlay de mira</h3><p>Uma mira que fica por cima do jogo, no centro da tela. O clique atravessa ela, então não atrapalha em nada. Funciona em jogos em janela ou tela cheia sem bordas.</p></div>
-      <div class="mk-presets"><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="green">Cruz verde</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="dot">Ponto vermelho</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="circle">Círculo ciano</button></div></div>
+      <div class="mk-presets"><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="green">Cruz verde</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="dot">Ponto vermelho</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="circle">Círculo ciano</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="oval">Oval grande</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="ovalfina">Oval pequena</button></div></div>
     <div class="mk-cols">
-      <div class="mk-xh-prev"><div class="mk-xh-stage" id="mkXhPreview">${mkCrosshairSvg(c, '110 110 200 200')}</div><small>Prévia no tamanho real</small></div>
+      <div class="mk-xh-prev"><div class="mk-xh-stage" id="mkXhPreview">${mkCrosshairSvg(c, mkXhView(c))}</div><small>Prévia (encolhe quando a mira é grande)</small></div>
       <div>
         <div class="gm-seg mk-xhseg">${Object.entries(MK_XH_STYLES).map(([k, v]) => `<button type="button" data-mk-act="xh-style" data-val="${k}" class="${c.style === k ? 'on' : ''}">${v}</button>`).join('')}</div>
         <div class="mk-fields2 mk-fields-tight">
           <div class="mk-field"><div class="mk-field-top"><span>Cor</span></div><input type="color" class="mk-color" data-mk-field="xh.color" value="${c.color}"></div>
-          ${mkSlider('xh', 'size', img ? 'Tamanho da imagem' : 'Tamanho', 4, 120, 1, c.size, v => v + ' px')}
+          ${mkSlider('xh', 'size', img ? 'Tamanho da imagem' : 'Tamanho', 4, 180, 1, c.size, v => v + ' px')}
+          ${c.style === 'dot' ? '' : mkSlider('xh', 'sx', 'Esticar na largura', 20, 200, 1, c.sx || 100, v => v + '%') + mkSlider('xh', 'sy', 'Esticar na altura', 20, 200, 1, c.sy || 100, v => v + '%') + mkSlider('xh', 'rot', 'Girar', 0, 180, 1, c.rot || 0, v => v + '°')}
           ${img ? '' : mkSlider('xh', 'thick', 'Espessura', 1, 10, 1, c.thick, v => v + ' px')}
           ${img || c.style === 'circle' || c.style === 'dot' ? '' : mkSlider('xh', 'gap', 'Espaço central', 0, 40, 1, c.gap, v => v + ' px')}
           ${mkSlider('xh', 'opacity', 'Opacidade', 20, 100, 1, c.opacity, v => v + '%')}
@@ -10015,8 +10019,8 @@ async function mkOnClick(e){
   }
   else if(act === 'xh-style'){ MK.xh.style = val; mkXhSync(); mkRenderEditor(); }
   else if(act === 'xh-preset'){
-    const P = { green:{ style:'cross', color:'#00ff66', size:16, thick:2, gap:5, outline:true, dot:false }, dot:{ style:'dot', color:'#ff2a2a', size:8, thick:2, gap:0, outline:true, dot:false }, circle:{ style:'circle', color:'#00e5ff', size:14, thick:2, gap:0, outline:true, dot:true, dotSize:2 } }[val];
-    Object.assign(MK.xh, P, { x:0, y:0, opacity:100 }); mkXhSync(); mkRenderEditor();
+    const P = { oval:{ style:'circle', color:'#000000', size:90, sx:100, sy:61, thick:6, gap:0, outline:false, dot:false }, ovalfina:{ style:'circle', color:'#000000', size:32, sx:100, sy:34, thick:2, gap:0, outline:false, dot:false }, green:{ style:'cross', color:'#00ff66', size:16, thick:2, gap:5, outline:true, dot:false }, dot:{ style:'dot', color:'#ff2a2a', size:8, thick:2, gap:0, outline:true, dot:false }, circle:{ style:'circle', color:'#00e5ff', size:14, thick:2, gap:0, outline:true, dot:true, dotSize:2 } }[val];
+    Object.assign(MK.xh, { sx:100, sy:100, rot:0 }, P, { x:0, y:0, opacity:100 }); mkXhSync(); mkRenderEditor();
   }
   else if(act === 'xh-pick') document.getElementById('mkXhFile')?.click();
   else if(act === 'xh-clear'){ MK.xh.img = null; mkXhSync(); mkRenderEditor(); }
@@ -13429,6 +13433,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.154', date:'27/12/2026', items:[
+    '<b>Mira</b>: modelos Oval grande e Oval pequena, esticar na largura e na altura, girar, tamanho maior e fica no topo como o overlay.' ] },
   { v:'1.1.153', date:'27/12/2026', items:[
     '<b>Painel do overlay refeito</b>: colunas coloridas e legíveis em cima do jogo, com clocks da CPU e GPU e a VRAM.' ] },
   { v:'1.1.152', date:'27/12/2026', items:[
