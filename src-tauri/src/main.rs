@@ -5418,6 +5418,12 @@ fn hud_place(win: &tauri::WebviewWindow, pos: &str, style: Option<&str>) -> Resu
 }
 
 /// Chamado pelo próprio overlay: só reposiciona se ele ainda existir.
+#[cfg(target_os = "windows")]
+#[link(name = "shell32")]
+extern "system" {
+    fn SHQueryUserNotificationState(state: *mut i32) -> i32;
+}
+
 /// Manda o texto do overlay pro RivaTuner. true = ele vai desenhar dentro do jogo.
 #[tauri::command]
 async fn hud_rtss(app: tauri::AppHandle, text: String) -> bool {
@@ -5426,7 +5432,10 @@ async fn hud_rtss(app: tauri::AppHandle, text: String) -> bool {
         let visible = app.get_webview_window(HUD_LABEL).map(|w| w.is_visible().unwrap_or(true)).unwrap_or(false);
         let fg = pm_foreground_pid();
         let pid = if fg != std::process::id() { fg } else { 0 };
-        return rtss::show(if visible { &text } else { "" }, pid);
+        // o RivaTuner só recebe o texto na tela cheia exclusiva (estado 3), onde a janela não aparece
+        let mut state = 0i32;
+        let exclusive = unsafe { SHQueryUserNotificationState(&mut state) } == 0 && state == 3;
+        return rtss::show(if visible && exclusive { &text } else { "" }, pid);
     }
     #[cfg(not(target_os = "windows"))]
     {

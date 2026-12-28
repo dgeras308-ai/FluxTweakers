@@ -127,7 +127,7 @@ SOFTWARE.
       } else if($('fpsV').textContent !== '–'){
         text = 'FPS ' + $('fpsV').textContent + '  CPU ' + $('cpuV').textContent + '  GPU ' + $('gpuV').textContent;
       }
-      inv('hud_rtss', { text: text }).then(function(hooked){ $('row').style.visibility = hooked ? 'hidden' : ''; }).catch(function(){});
+      inv('hud_rtss', { text: text }).catch(function(){}); // a janela nunca se esconde
     }
     function drawPanel(){
       var S = sens || {};
