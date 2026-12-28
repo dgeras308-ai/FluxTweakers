@@ -6,8 +6,8 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 const SESSION: &str = "CLEAN-Frames";
-const DXGI: &str = "CA11C036-0102-4A2D-A6AD-F03CFED5D3C9";
-const D3D9: &str = "783ACA0A-790E-4D7F-8451-AA850511C6B9";
+const DXGI: u128 = 0xCA11C036_0102_4A2D_A6AD_F03CFED5D3C9;
+const D3D9: u128 = 0x783ACA0A_790E_4D7F_8451_AA850511C6B9;
 const HISTORY_MS: f64 = 10_000.0;
 
 /// pid -> (instantes dos Present em ms, quando chegou o último evento)
@@ -33,7 +33,7 @@ fn record(pid: u32, ms: f64) {
     }
 }
 
-fn provider(guid: &str, present_id: u16) -> Provider {
+fn provider(guid: u128, present_id: u16) -> Provider {
     Provider::by_guid(guid)
         .add_callback(move |r: &EventRecord, _: &SchemaLocator| {
             if r.event_id() == present_id {
