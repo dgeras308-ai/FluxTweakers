@@ -190,6 +190,7 @@
     position:relative;
     max-width:1600px;margin:0 auto;padding:30px 18px 24px;
   }
+  html.is-fs .page{max-width:none;} /* em tela cheia o painel ocupa a tela toda */
 
   header{margin-bottom:18px;}
   .app-banner{display:block;width:100%;max-width:560px;height:auto;border-radius:14px;margin:0 0 20px;box-shadow:0 8px 30px rgba(0,0,0,.5);}
@@ -13438,6 +13439,7 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.157', date:'27/12/2026', items:[ '<b>F11</b> liga e desliga a tela cheia, e o painel ocupa a tela toda.' ] },
   { v:'1.1.156', date:'27/12/2026', items:[
     '<b>FPS do overlay</b> contado direto pelo Windows (ETW), como no Reset Explode, e clock da CPU só dos núcleos em uso.' ] },
   { v:'1.1.155', date:'27/12/2026', items:[ '<b>Menu lateral</b> com rolagem própria, sem arrastar a tela junto. Corrigidos os botões − e + dos controles novos da mira.' ] },

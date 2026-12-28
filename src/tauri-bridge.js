@@ -119,6 +119,12 @@ window.addEventListener('DOMContentLoaded', () => {
         if (e.target.closest('.titlebar-controls')) return;
         win.isFullscreen().then(isFs => win.setFullscreen(!isFs)).then(syncMaxIcon);
       });
+      // F11 liga e desliga a tela cheia
+      document.addEventListener('keydown', (e)=>{
+        if (e.key !== 'F11' || e.repeat) return;
+        e.preventDefault();
+        win.isFullscreen().then(isFs => win.setFullscreen(!isFs)).then(syncMaxIcon);
+      });
       win.onResized(()=> syncMaxIcon());
       syncMaxIcon();
     }catch(err){
