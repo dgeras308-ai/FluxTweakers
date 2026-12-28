@@ -13340,7 +13340,7 @@ document.addEventListener('mousemove', (e)=>{
 
 // ---------- Overlay: itens do painel ----------
 (function(){
-  const off = ()=>{ try{ return JSON.parse(localStorage.getItem('fx_hud_off') || '[]'); }catch(e){ return []; } };
+  const off = ()=>{ try{ return JSON.parse(localStorage.getItem('fx_hud_off') || '["low","graph","game"]'); }catch(e){ return []; } };
   const paint = ()=> document.querySelectorAll('#hudItems button').forEach(b=>b.classList.toggle('on', !off().includes(b.dataset.item)));
   setInterval(paint, 1000);
   document.addEventListener('click', e=>{
@@ -13439,6 +13439,8 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.158', date:'28/12/2026', items:[
+    '<b>Overlay</b>: FPS não dobra mais, clock da CPU corrigido, painel enxuto e, com o RivaTuner aberto, desenhado dentro do jogo (tela cheia).' ] },
   { v:'1.1.157', date:'27/12/2026', items:[ '<b>F11</b> liga e desliga a tela cheia, e o painel ocupa a tela toda.' ] },
   { v:'1.1.156', date:'27/12/2026', items:[
     '<b>FPS do overlay</b> contado direto pelo Windows (ETW), como no Reset Explode, e clock da CPU só dos núcleos em uso.' ] },

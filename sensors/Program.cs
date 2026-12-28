@@ -21,7 +21,7 @@ namespace ClearSensors
         private static string CoreNumber(string name)
         {
             int i = name.IndexOf("Core #", StringComparison.OrdinalIgnoreCase);
-            if (i < 0) return null;
+            if (i < 0 || name.IndexOf("Effective", StringComparison.OrdinalIgnoreCase) >= 0) return null;
             string rest = name.Substring(i + 6);
             int end = 0;
             while (end < rest.Length && char.IsDigit(rest[end])) end++;

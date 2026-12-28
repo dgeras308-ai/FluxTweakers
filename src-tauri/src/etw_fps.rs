@@ -1,6 +1,6 @@
 //! FPS pelo ETW, sem injetar nada no jogo. Portado de FrameMonitor.cs do Reset Explode
 //! (MIT, (c) 2026 Gustavo; licença completa em THIRD-PARTY-NOTICES.md).
-use ferrisetw::{provider::Provider, schema_locator::SchemaLocator, trace::UserTrace, EventRecord};
+use ferrisetw::{parser::{Parser, Pointer}, provider::Provider, schema_locator::SchemaLocator, trace::UserTrace, EventRecord};
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::Instant;
@@ -10,8 +10,8 @@ const DXGI: u128 = 0xCA11C036_0102_4A2D_A6AD_F03CFED5D3C9;
 const D3D9: u128 = 0x783ACA0A_790E_4D7F_8451_AA850511C6B9;
 const HISTORY_MS: f64 = 10_000.0;
 
-/// pid -> (instantes dos Present em ms, quando chegou o último evento)
-static PRESENTS: Mutex<Option<HashMap<u32, (VecDeque<f64>, Instant)>>> = Mutex::new(None);
+/// (pid, swap chain) -> (instantes dos Present em ms, quando chegou o último evento)
+static PRESENTS: Mutex<Option<HashMap<(u32, usize), (VecDeque<f64>, Instant)>>> = Mutex::new(None);
 static TRACE: Mutex<Option<UserTrace>> = Mutex::new(None);
 
 pub struct Stats {
@@ -21,10 +21,10 @@ pub struct Stats {
     pub recent: Vec<f64>,
 }
 
-fn record(pid: u32, ms: f64) {
+fn record(key: (u32, usize), ms: f64) {
     if let Ok(mut g) = PRESENTS.lock() {
         let map = g.get_or_insert_with(HashMap::new);
-        let entry = map.entry(pid).or_insert_with(|| (VecDeque::new(), Instant::now()));
+        let entry = map.entry(key).or_insert_with(|| (VecDeque::new(), Instant::now()));
         entry.0.push_back(ms);
         while entry.0.front().map(|t| *t < ms - HISTORY_MS).unwrap_or(false) {
             entry.0.pop_front();
@@ -33,12 +33,23 @@ fn record(pid: u32, ms: f64) {
     }
 }
 
-fn provider(guid: u128, present_id: u16) -> Provider {
+fn provider(guid: u128, present_id: u16, chain_field: &'static str) -> Provider {
     Provider::by_guid(guid)
-        .add_callback(move |r: &EventRecord, _: &SchemaLocator| {
+        .add_callback(move |r: &EventRecord, locator: &SchemaLocator| {
             if r.event_id() == present_id {
+                let mut chain = 0usize;
+                if let Ok(schema) = locator.event_schema(r) {
+                    let parser = Parser::create(r, &schema);
+                    // DXGI_PRESENT_TEST não mostra quadro nenhum
+                    if parser.try_parse::<u32>("Flags").map(|f| f & 1 != 0).unwrap_or(false) {
+                        return;
+                    }
+                    if let Ok(p) = parser.try_parse::<Pointer>(chain_field) {
+                        chain = *p;
+                    }
+                }
                 // relógio do evento em unidades de 100 ns
-                record(r.process_id(), r.raw_timestamp() as f64 / 10_000.0);
+                record((r.process_id(), chain), r.raw_timestamp() as f64 / 10_000.0);
             }
         })
         .build()
@@ -54,8 +65,8 @@ pub fn start() {
     let _ = ferrisetw::trace::stop_trace_by_name(SESSION);
     *trace = UserTrace::new()
         .named(SESSION.to_string())
-        .enable(provider(DXGI, 42))
-        .enable(provider(D3D9, 1))
+        .enable(provider(DXGI, 42, "pIDXGISwapChain"))
+        .enable(provider(D3D9, 1, "pSwapchain"))
         .start_and_process()
         .ok();
 }
@@ -72,10 +83,16 @@ pub fn stop() {
 pub fn stats(pid: u32) -> Option<Stats> {
     let ts: Vec<f64> = {
         let g = PRESENTS.lock().ok()?;
-        let (q, seen) = g.as_ref()?.get(&pid)?;
-        if q.len() < 3 || seen.elapsed().as_secs_f64() > 2.0 {
-            return None;
-        }
+        // a superfície do jogo é a que mais entregou quadros no último segundo
+        let (q, _) = g
+            .as_ref()?
+            .iter()
+            .filter(|(k, v)| k.0 == pid && v.0.len() >= 3 && v.1.elapsed().as_secs_f64() <= 2.0)
+            .map(|(_, v)| v)
+            .max_by_key(|v| {
+                let last = v.0.back().copied().unwrap_or(0.0);
+                v.0.iter().rev().take_while(|t| **t >= last - 1000.0).count()
+            })?;
         q.iter().copied().collect()
     };
     let last = *ts.last()?;
