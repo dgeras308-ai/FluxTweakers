@@ -47,24 +47,29 @@ SOFTWARE.
   .s[hidden]{display:none;}
   .u{color:rgba(255,255,255,.45);font-size:.82em;margin-left:1px;font-weight:600;}
   .hot{color:#ff6b75 !important;}
-  .box{display:none;box-sizing:border-box;width:232px;padding:10px 13px;border-radius:6px;background:rgba(0,0,0,.8);border:1px solid rgba(255,255,255,.2);color:#f5f5f5;font:12px/1.55 "Cascadia Mono",Consolas,monospace;}
+  /* painel estilo OSD: sem caixa, colunas coloridas com contorno para ler em cima do jogo */
+  .box{display:none;padding:4px 8px;color:#ff9a1f;font:700 20px/1.12 Consolas,"Cascadia Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap;
+    text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 3px #000;}
   body.panel .pill{display:none;} body.panel .box{display:block;}
   body.panel #row{align-items:flex-start;}
-  .box b{font-size:24px;} .box i{font-style:normal;color:#8c8c8c;} .box canvas{display:block;width:190px;height:30px;margin:6px 0 4px;}
-  .box .l{display:grid;grid-template-columns:44px 1fr;white-space:nowrap;} .box .g{color:#6a6a6a;font-size:10px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .box [hidden]{display:none !important;}
+  .box .l{display:grid;grid-template-columns:4.2ch 6ch 6ch 7ch;column-gap:6px;align-items:baseline;}
+  .box .l span{text-align:right;color:#ff9a1f;} .box small{font-size:10px;margin-left:2px;vertical-align:top;}
+  .box .n{color:#2fd0ff;} .box .m{color:#35d07f;} .box .f{color:#e58b8b;} .box .f span{color:#fff;}
+  .box .x{font-size:13px;color:#ddd;margin-top:3px;} .box canvas{display:block;width:230px;height:28px;margin-top:3px;}
 </style>
 </head>
 <body>
 <div id="row">
   <div class="box">
-    <div><b id="pFps">—</b><i> FPS</i> &nbsp;<i id="pFt"></i></div>
-    <i id="pLow">aguardando jogo</i>
-    <canvas id="pGraph" width="190" height="30"></canvas>
-    <div class="l"><i>GPU</i><span id="pGpu">–</span></div>
-    <div class="l" id="pVramRow" hidden><i>VRAM</i><span id="pVram"></span></div>
-    <div class="l"><i>CPU</i><span id="pCpu">–</span></div>
-    <div class="l"><i>RAM</i><span id="pRam">–</span></div>
-    <div class="g" id="pGame"></div>
+    <div class="l m" id="rGpu"><i>GPU</i><span id="gT"></span><span id="gL"></span><span id="gC"></span></div>
+    <div class="l m" id="pVramRow" hidden><i>MEM</i><span id="pVram"></span></div>
+    <div class="l n" id="rCpu"><i>CPU</i><span id="cT"></span><span id="cL"></span><span id="cC"></span></div>
+    <div class="l n" id="rRam"><i>RAM</i><span id="pRam"></span></div>
+    <div class="l f" id="rFps"><i>FPS</i><span id="pFps">—</span><span id="pFt"></span></div>
+    <div class="x" id="pLow">aguardando jogo</div>
+    <canvas id="pGraph" width="230" height="28"></canvas>
+    <div class="x" id="pGame"></div>
   </div>
   <div class="pill">
     <div class="seg cpu"><span class="k">CPU</span><span class="v" id="cpuV">–</span><span class="s" id="cpuT" hidden></span><span class="s" id="cpuW" hidden></span></div>
@@ -102,25 +107,28 @@ SOFTWARE.
     }
     keep(); window.addEventListener('storage', keep); setInterval(keep, 300);
     function text(ids){ return ids.map(function(i){ var e = $(i); return e.hidden ? '' : e.textContent; }).filter(function(t){ return t && t !== '–'; }).join('  ') || '–'; }
+    function val(id, v, unit){ $(id).innerHTML = v == null ? '' : Math.round(v) + '<small>' + unit + '</small>'; }
+    function shown(id){ var n = parseFloat($(id).textContent.replace(',', '.')); return isNaN(n) ? null : n; }
     function drawPanel(){
+      var S = sens || {};
+      val('gT', shown('gpuT'), '°C'); val('gL', shown('gpuV'), '%'); val('gC', S.gpu_clock, 'MHz');
+      val('cT', shown('cpuT'), '°C'); val('cL', shown('cpuV'), '%'); val('cC', S.cpu_clock, 'MHz');
+      var gb = shown('ramV'); val('pRam', gb == null ? null : gb * 1024, 'MB');
+      var mem = S.gpu_mem_mb != null ? S.gpu_mem_mb : vramMb;
+      $('pVramRow').hidden = mem == null; val('pVram', mem, 'MB');
       $('pFps').textContent = $('fpsV').textContent === '–' ? '—' : $('fpsV').textContent;
-      $('pFt').textContent = last ? last.frametime.toFixed(1) + ' ms' : '';
+      $('pFt').innerHTML = last ? last.frametime.toFixed(1) + '<small>ms</small>' : '';
       $('pLow').textContent = last ? (last.low1 ? '1% low ' + last.low1 : '1% low —') : 'aguardando jogo';
       $('pGame').textContent = last ? last.app : '';
-      $('pGpu').textContent = text(['gpuV','gpuT','gpuW']);
-      $('pCpu').textContent = text(['cpuV','cpuT','cpuW']);
-      $('pRam').textContent = text(['ramV']);
-      $('pVramRow').hidden = vramMb == null;
-      if(vramMb != null) $('pVram').textContent = (vramMb/1024).toFixed(1).replace('.', ',') + ' GB';
       var off = []; try{ off = JSON.parse(ls('fx_hud_off', '[]')); }catch(e){}
-      [['fps',$('pFps').parentNode],['low',$('pLow')],['graph',$('pGraph')],['gpu',$('pGpu').parentNode],['vram',$('pVramRow')],['cpu',$('pCpu').parentNode],['ram',$('pRam').parentNode],['game',$('pGame')]]
+      [['fps',$('rFps')],['low',$('pLow')],['graph',$('pGraph')],['gpu',$('rGpu')],['vram',$('pVramRow')],['cpu',$('rCpu')],['ram',$('rRam')],['game',$('pGame')]]
         .forEach(function(x){ if(off.indexOf(x[0]) >= 0) x[1].style.display = 'none'; else x[1].style.display = ''; });
       var g = $('pGraph').getContext('2d'), ft = (last && last.ft) || [];
-      g.clearRect(0,0,190,30); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0,29,190,1);
+      g.clearRect(0,0,230,28); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0,27,230,1);
       if(ft.length < 2) return;
       var avg = ft.reduce(function(a,b){ return a+b; },0)/ft.length, max = Math.max(Math.max.apply(null, ft), avg*2);
       g.beginPath(); g.strokeStyle = '#fff';
-      ft.forEach(function(v,i){ var x = i*190/(ft.length-1), y = 29 - 28*Math.min(1, v/max); if(i) g.lineTo(x,y); else g.moveTo(x,y); });
+      ft.forEach(function(v,i){ var x = i*230/(ft.length-1), y = 27 - 26*Math.min(1, v/max); if(i) g.lineTo(x,y); else g.moveTo(x,y); });
       g.stroke();
     }
     setInterval(drawPanel, 500);

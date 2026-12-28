@@ -5370,7 +5370,7 @@ fn hud_place(win: &tauri::WebviewWindow, pos: &str, style: Option<&str>) -> Resu
         })
         .unwrap_or(primary);
     let scale = mon.scale_factor();
-    let (lw, lh) = if style == Some("panel") { (240.0, 270.0) } else { (HUD_W, HUD_H) };
+    let (lw, lh) = if style == Some("panel") { (340.0, 240.0) } else { (HUD_W, HUD_H) };
     let w = (lw * scale) as i32;
     let h = (lh * scale) as i32;
     let margin = (14.0 * scale) as i32;
