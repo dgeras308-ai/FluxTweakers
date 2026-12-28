@@ -121,6 +121,11 @@ extern "system" {
 
 /// Nome do .exe de um processo.
 pub fn process_name(pid: u32) -> Option<String> {
+    process_path(pid).and_then(|p| p.rsplit('\\').next().map(|s| s.to_string()))
+}
+
+/// Caminho completo do .exe de um processo.
+pub fn process_path(pid: u32) -> Option<String> {
     unsafe {
         let h = OpenProcess(0x1000, 0, pid);
         if h == 0 {
@@ -133,7 +138,6 @@ pub fn process_name(pid: u32) -> Option<String> {
         if ok == 0 {
             return None;
         }
-        let path = String::from_utf16_lossy(&buf[..len as usize]);
-        path.rsplit('\\').next().map(|s| s.to_string())
+        Some(String::from_utf16_lossy(&buf[..len as usize]))
     }
 }
