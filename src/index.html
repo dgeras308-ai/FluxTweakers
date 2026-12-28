@@ -3320,6 +3320,11 @@
 
   .gc.art::before{content:"";position:absolute;inset:-18px;background:var(--bg) center/cover;filter:blur(16px) brightness(.55)}
   .gc.art img{object-fit:contain}.gc.art b{display:none}
+
+  /* o menu lateral rola sozinho: a rodinha em cima dele não arrasta o conteúdo */
+  @media (min-width:901px){
+    aside.sidebar:not(.sidebar-compact){max-height:calc(100vh - 148px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;}
+  }
 </style>
 </head>
 <body>
@@ -9704,10 +9709,10 @@ function mkSlider(scope, field, label, min, max, step, value, fmt, hint){
 }
 const mkToggle = (scope, field, label, sub, on) => `<div class="mk-toggle"><div><b>${label}</b><span>${sub}</span></div>
   <label class="switch"><input type="checkbox" data-mk-field="${scope}.${field}" ${on ? 'checked' : ''}><span class="track"></span><span class="thumb"></span></label></div>`;
-const MK_RANGES = {
+const MK_RANGES = { 'xh.sx':[20,200,1], 'xh.sy':[20,200,1], 'xh.rot':[0,180,1],
   'input.mouse': [1, 20, 1], 'input.kbDelay': [0, 3, 1], 'input.kbSpeed': [0, 31, 1],
   'ra.sens': [0.05, 5, 0.01], 'ra.accel': [0.001, 0.5, 0.001], 'ra.accelNat': [0.005, 1, 0.005], 'ra.cap': [0, 10, 0.1], 'ra.limit': [1.05, 10, 0.05], 'ra.offset': [0, 60, 1], 'ra.power': [1.1, 6, 0.1],
-  'xh.size': [4, 120, 1], 'xh.thick': [1, 10, 1], 'xh.gap': [0, 40, 1], 'xh.opacity': [20, 100, 1], 'xh.dotSize': [1, 12, 1], 'xh.x': [-120, 120, 1], 'xh.y': [-120, 120, 1],
+  'xh.size': [4, 180, 1], 'xh.thick': [1, 10, 1], 'xh.gap': [0, 40, 1], 'xh.opacity': [20, 100, 1], 'xh.dotSize': [1, 12, 1], 'xh.x': [-120, 120, 1], 'xh.y': [-120, 120, 1],
   'disp.sat': [0, 2, 0.01], 'disp.contrast': [0.5, 1.5, 0.01], 'disp.bright': [-0.3, 0.3, 0.01],
 };
 
@@ -13433,6 +13438,7 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.155', date:'27/12/2026', items:[ '<b>Menu lateral</b> com rolagem própria, sem arrastar a tela junto. Corrigidos os botões − e + dos controles novos da mira.' ] },
   { v:'1.1.154', date:'27/12/2026', items:[
     '<b>Mira</b>: modelos Oval grande e Oval pequena, esticar na largura e na altura, girar, tamanho maior e fica no topo como o overlay.' ] },
   { v:'1.1.153', date:'27/12/2026', items:[
