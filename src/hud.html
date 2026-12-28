@@ -109,26 +109,6 @@ SOFTWARE.
     function text(ids){ return ids.map(function(i){ var e = $(i); return e.hidden ? '' : e.textContent; }).filter(function(t){ return t && t !== '–'; }).join('  ') || '–'; }
     function val(id, v, unit){ $(id).innerHTML = v == null ? '' : Math.round(v) + '<small>' + unit + '</small>'; }
     function shown(id){ var n = parseFloat($(id).textContent.replace(',', '.')); return isNaN(n) ? null : n; }
-    // com o RivaTuner dentro do jogo, quem desenha é ele (aparece em tela cheia) e a janela some
-    function toRtss(off){
-      var text = '';
-      if(document.body.classList.contains('panel')){
-        var line = function(key, color, name, ids){
-          if(off.indexOf(key) >= 0) return;
-          var v = ids.map(function(i){ return $(i).textContent.replace('°C', ' C').replace(/(\d)(%|MHz|MB|ms)/, '$1 $2'); }).filter(Boolean).join('   ');
-          if(v) text += '<C=' + color + '>' + name + '<C>  <C=FF9A1F>' + v + '<C>\n';
-        };
-        line('gpu', '35D07F', 'GPU', ['gT','gL','gC']);
-        if(!$('pVramRow').hidden) line('vram', '35D07F', 'MEM', ['pVram']);
-        line('cpu', '2FD0FF', 'CPU', ['cT','cL','cC']);
-        line('ram', '2FD0FF', 'RAM', ['pRam']);
-        line('fps', 'E58B8B', 'FPS', ['pFps','pFt']);
-        if(off.indexOf('low') < 0) text += $('pLow').textContent + '\n';
-      } else if($('fpsV').textContent !== '–'){
-        text = 'FPS ' + $('fpsV').textContent + '  CPU ' + $('cpuV').textContent + '  GPU ' + $('gpuV').textContent;
-      }
-      inv('hud_rtss', { text: text }).catch(function(){}); // a janela nunca se esconde
-    }
     function drawPanel(){
       var S = sens || {};
       val('gT', shown('gpuT'), '°C'); val('gL', shown('gpuV'), '%'); val('gC', S.gpu_clock, 'MHz');
@@ -141,7 +121,6 @@ SOFTWARE.
       $('pLow').textContent = last ? (last.low1 ? '1% low ' + last.low1 : '1% low —') : 'aguardando jogo';
       $('pGame').textContent = last ? last.app : '';
       var off = []; try{ off = JSON.parse(ls('fx_hud_off', '["low","graph","game"]')); }catch(e){}
-      toRtss(off);
       [['fps',$('rFps')],['low',$('pLow')],['graph',$('pGraph')],['gpu',$('rGpu')],['vram',$('pVramRow')],['cpu',$('rCpu')],['ram',$('rRam')],['game',$('pGame')]]
         .forEach(function(x){ if(off.indexOf(x[0]) >= 0) x[1].style.display = 'none'; else x[1].style.display = ''; });
       var g = $('pGraph').getContext('2d'), ft = (last && last.ft) || [];

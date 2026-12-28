@@ -3330,6 +3330,10 @@
   /* barras de rolagem invisíveis: a rodinha continua funcionando */
   *{scrollbar-width:none !important;}
   *::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important;}
+
+  .gm-cfg-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));}
+  .gm-cfg .gc{aspect-ratio:2/3;}
+  .gm-cfg-txt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -6100,7 +6104,6 @@ fpsPanel.innerHTML = `
         <button type="button" class="pf-btn" id="hudCmpCopy" style="margin-top:10px">Copiar texto</button>
         <button type="button" class="pf-btn" id="hudLogCopy" style="margin-top:10px">Copiar o último teste (5 min)</button>
       </details>
-      <button type="button" class="pf-btn" id="hudRtss" hidden style="margin:10px 0">Instalar RivaTuner (FPS exato e tela cheia)</button>
       <div class="hud-pos" id="hudStyle">
         <button type="button" data-style="pill">Pílula</button>
         <button type="button" data-style="panel">Painel completo</button>
@@ -9246,24 +9249,38 @@ function gmIconOf(e){
   return url ? `<img src="${url}" alt="">` : gmEsc((e.name || '?').charAt(0).toUpperCase());
 }
 
+const GM_CATALOG = `730:Counter-Strike 2|271590:GTA V|578080:PUBG: Battlegrounds|570:Dota 2|1172470:Apex Legends|359550:Rainbow Six Siege|252490:Rust|1938090:Call of Duty|2767030:Marvel Rivals|2357570:Overwatch 2|2073850:THE FINALS|252950:Rocket League|1245620:Elden Ring|1091500:Cyberpunk 2077|1174180:Red Dead Redemption 2|553850:Helldivers 2|1517290:Battlefield 2042|440:Team Fortress 2|230410:Warframe|1085660:Destiny 2|381210:Dead by Daylight|346110:ARK: Survival Evolved|221100:DayZ|304930:Unturned|236390:War Thunder|1599340:Lost Ark|1203220:NARAKA: BLADEPOINT|686810:Hell Let Loose|1623730:Palworld|892970:Valheim|1966720:Lethal Company|739630:Phasmophobia|550:Left 4 Dead 2|4000:Garry’s Mod|105600:Terraria|413150:Stardew Valley|990080:Hogwarts Legacy|292030:The Witcher 3|1086940:Baldur’s Gate 3|814380:Sekiro|2050650:Resident Evil 4|1888930:The Last of Us Part I|1551360:Forza Horizon 5|244210:Assetto Corsa|227300:Euro Truck Simulator 2|270880:American Truck Simulator|2195250:EA Sports FC 24|1364780:Street Fighter 6|1778820:TEKKEN 8|1426210:It Takes Two`.split('|').map(x => { const i = x.indexOf(':'); return { id:x.slice(0,i), name:x.slice(i+1) }; });
+let gmCatQuery = '';
+// pôster grande (600x900) da Steam; fora dela, arte própria
+function gmPoster(name, steam){
+  if(/fortnite|minecraft|roblox/i.test(name)) return `assets/games/poster_${name.match(/fortnite|minecraft|roblox/i)[0].toLowerCase()}.svg`;
+  const id = steam || (GM_CATALOG.find(g => sxaNorm(g.name) === sxaNorm(name)) || {}).id;
+  return id ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900.jpg` : (sxaCoverUrl(name) || (/valorant/i.test(name) ? "assets/games/valorant.jpg" : ""));
+}
 function gmRenderCfgGrid(){
   const root = document.getElementById('gmCfgGrid');
   if(!root) return;
-  if(!window.__TAURI__){ root.innerHTML = '<p class="detected-games-empty">Só funciona no app instalado.</p>'; return; }
-  const list = [...(GM.cfg || [])].sort((a,b) => (b.detected?1:0) - (a.detected?1:0));
-  if(!list.length){ root.innerHTML = `<p class="detected-games-empty">${GM.cfgDone ? 'Nenhuma configuração disponível.' : 'Procurando...'}</p>`; return; }
-  const lib = gmLibrary();
-  root.innerHTML = list.map(c => {
-    const t = sxaNorm(c.name);
-    const item = gameFindItem(c.name);
-    const e = lib.find(x => x.cfgId === c.id);
-    return `<div class="gm-cfg${c.detected ? '' : ' off'}${e && GM.sel === e.key ? ' on' : ''}">
-      ${gameCoverHTML(c.name, (item && gameItemCover(item)) || sxaCoverUrl(c.name))}
-      <div class="gm-cfg-txt"><b>${gmEsc(c.name)}</b><span><i class="gm-dot${c.detected ? ' ok' : ''}"></i>${c.detected ? 'Pronto pra configurar' : 'Arquivo não encontrado. Abra o jogo uma vez.'}</span></div>
-      <button type="button" class="gm-btn${c.detected ? ' primary' : ''}" ${e ? `data-sel="${gmEsc(e.key)}"` : 'disabled'}>Mudar configurações</button>
+  const lib = window.__TAURI__ ? gmLibrary() : [];
+  const cfg = GM.cfg || [];
+  const same = (a, b) => { const x = sxaNorm(a), y = sxaNorm(b); return x === y || (x.length >= 6 && y.startsWith(x)) || (y.length >= 6 && x.startsWith(y)); };
+  // primeiro os que o CLEAN sabe mudar o arquivo de gráficos, depois o resto do catálogo
+  const list = [
+    ...cfg.map(c => ({ name:c.name, cfg:c, e:lib.find(x => x.cfgId === c.id) })),
+    ...['VALORANT','Fortnite','Roblox'].filter(n => !cfg.some(c => same(c.name, n))).map(n => ({ name:n })),
+    ...GM_CATALOG.filter(g => !cfg.some(c => same(c.name, g.name))).map(g => ({ name:g.name, steam:g.id }))
+  ];
+  list.forEach(g => { if(!g.e) g.e = lib.find(x => same(x.name, g.name)); });
+  const q = sxaNorm(gmCatQuery);
+  root.innerHTML = list.filter(g => !q || sxaNorm(g.name).includes(q)).map(g => {
+    const ready = g.e && (!g.cfg || g.cfg.detected);
+    return `<div class="gm-cfg${ready ? '' : ' off'}${g.e && GM.sel === g.e.key ? ' on' : ''}">
+      ${gameCoverHTML(g.name, gmPoster(g.name, g.steam))}
+      <div class="gm-cfg-txt"><b title="${gmEsc(g.name)}">${gmEsc(g.name)}</b><span><i class="gm-dot${ready ? ' ok' : ''}"></i>${ready ? 'Instalado' : 'Não encontrado'}</span></div>
+      <button type="button" class="gm-btn${ready ? ' primary' : ''}" ${ready ? `data-sel="${gmEsc(g.e.key)}"` : 'disabled'}>${g.cfg ? 'Mudar configurações' : 'Otimizar'}</button>
     </div>`;
   }).join('');
 }
+document.addEventListener('input', e => { if(e.target.id === 'gmCatSearch'){ gmCatQuery = e.target.value; gmRenderCfgGrid(); } });
 
 function gmRenderPicker(){
   gmRenderCfgGrid();
@@ -12047,7 +12064,8 @@ function renderPanel(catId){
     html += `<div class="gm-wrap">
       <section class="gm-hero" id="gmHero"></section>
       <section class="gm-card">
-        <div class="gm-section-head"><div><h3>Configurações dos jogos</h3><p>Ajusta o arquivo de gráficos do jogo pro seu PC. O original fica salvo pra restaurar.</p></div></div>
+        <div class="gm-section-head"><div><h3>Configurações dos jogos</h3><p>Mudar configurações ajusta o arquivo de gráficos (o original fica salvo). Otimizar ajusta o Windows pro jogo.</p></div></div>
+        <input type="search" id="gmCatSearch" class="rp-search" placeholder="Pesquisar jogo..." autocomplete="off" style="margin-bottom:14px">
         <div id="gmCfgGrid" class="gm-cfg-grid"></div>
       </section>
       <section id="gmAnalysis"></section>
@@ -13343,25 +13361,6 @@ document.addEventListener('mousemove', (e)=>{
   })();
 })();
 
-// ---------- Overlay: instalar o RivaTuner oficial ----------
-(function(){
-  const btn = ()=>document.getElementById('hudRtss');
-  async function check(){
-    if(!window.__TAURI__ || !btn() || btn().disabled) return;
-    try{ btn().hidden = await window.__TAURI__.core.invoke('hud_rtss_installed'); }catch(e){}
-  }
-  setTimeout(check, 1500);
-  document.addEventListener('click', async e=>{
-    const b = e.target.closest && e.target.closest('#hudRtss');
-    if(!b || b.disabled) return;
-    const label = b.textContent;
-    b.disabled = true; b.textContent = 'Instalando... pode demorar um pouco';
-    try{ await window.__TAURI__.core.invoke('hud_rtss_install'); showToast('RivaTuner instalado. Reabra o jogo.'); b.hidden = true; }
-    catch(err){ showToast(String(err), 'error'); }
-    b.disabled = false; b.textContent = label;
-  });
-})();
-
 // ---------- Overlay: itens do painel ----------
 (function(){
   const off = ()=>{ try{ return JSON.parse(localStorage.getItem('fx_hud_off') || '["low","graph","game"]'); }catch(e){ return []; } };
@@ -13463,6 +13462,7 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.164', date:'28/12/2026', items:[ 'Mais de <b>50 jogos</b> com capa grande e busca. O overlay é <b>só do CLEAN</b>: a ligação com o RivaTuner saiu.' ] },
   { v:'1.1.163', date:'28/12/2026', items:[ 'Corrigido o overlay que <b>sumia ao entrar no jogo</b>.' ] },
   { v:'1.1.162', date:'28/12/2026', items:[ 'Detecção de jogo automática: só a <b>janela em foco</b> e a lista de jogos do Windows.' ] },
   { v:'1.1.161', date:'28/12/2026', items:[ 'Overlay mede FPS <b>só de jogo</b>; outros programas são ignorados.' ] },
