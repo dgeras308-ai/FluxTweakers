@@ -3334,6 +3334,11 @@
   .gm-cfg-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));}
   .gm-cfg .gc{aspect-ratio:2/3;}
   .gm-cfg-txt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .mk-minhas{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+  .mk-minha{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:var(--text);font:inherit;cursor:pointer}
+  .mk-minha:hover{border-color:var(--accent)}.mk-minha span{display:block;width:190px;height:130px;border-radius:10px;background:#fff;overflow:hidden;pointer-events:none}
+  .mk-minha span svg{width:100%;height:100%}.mk-minha b{font-size:13px;pointer-events:none}
 </style>
 </head>
 <body>
@@ -9819,9 +9824,13 @@ function mkXhSync(){
 function mkRenderXh(){
   const c = MK.xh;
   const img = c.style === 'image';
+  // as duas miras ovais do usuário, em botões grandes com o desenho
+  const suas = [['oval', 'Oval grande', { size:90, sy:61, thick:6 }], ['ovalfina', 'Oval pequena', { size:32, sy:34, thick:2 }]]
+    .map(([k, n, o]) => `<button type="button" class="mk-minha" data-mk-act="xh-preset" data-val="${k}"><span>${mkCrosshairSvg(Object.assign({}, MK_XH_DEFAULT, { style:'circle', color:'#000000', outline:false, sx:100 }, o), '110 110 200 200')}</span><b>${n}</b></button>`).join('');
   return `<div class="gm-card">
     <div class="gm-section-head"><div><h3>Overlay de mira</h3><p>Uma mira que fica por cima do jogo, no centro da tela. O clique atravessa ela, então não atrapalha em nada. Funciona em jogos em janela ou tela cheia sem bordas.</p></div>
-      <div class="mk-presets"><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="green">Cruz verde</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="dot">Ponto vermelho</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="circle">Círculo ciano</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="oval">Oval grande</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="ovalfina">Oval pequena</button></div></div>
+      <div class="mk-presets"><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="green">Cruz verde</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="dot">Ponto vermelho</button><button type="button" class="gm-btn sm" data-mk-act="xh-preset" data-val="circle">Círculo ciano</button></div></div>
+    <div class="mk-minhas">${suas}</div>
     <div class="mk-cols">
       <div class="mk-xh-prev"><div class="mk-xh-stage" id="mkXhPreview">${mkCrosshairSvg(c, mkXhView(c))}</div><small>Prévia (encolhe quando a mira é grande)</small></div>
       <div>
@@ -13463,6 +13472,7 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.167', date:'29/12/2026', items:[ '<b>Suas duas miras ovais</b> em destaque no topo do Overlay de mira.' ] },
   { v:'1.1.166', date:'29/12/2026', items:[ 'Overlay: novo estilo <b>Painel caixa</b> e FPS da janela em foco, como no Reset Explode.' ] },
   { v:'1.1.165', date:'29/12/2026', items:[ '<b>Mira</b> volta a ser ligada como antes da versão 1.1.154.' ] },
   { v:'1.1.164', date:'28/12/2026', items:[ 'Mais de <b>50 jogos</b> com capa grande e busca. O overlay é <b>só do CLEAN</b>: a ligação com o RivaTuner saiu.' ] },
