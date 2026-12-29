@@ -5323,7 +5323,7 @@ fn hud_hotkey(app: tauri::AppHandle) {
                     // volta pro topo sem depender da página (que o Windows pode pausar com jogo em tela cheia)
                     tick = tick.wrapping_add(1);
                     if tick % 3 == 0 {
-                        for label in [HUD_LABEL, OVERLAY_LABEL] {
+                        for label in [HUD_LABEL] {
                             if let Some(hwnd) = app.get_webview_window(label).and_then(|w| w.hwnd().ok()) {
                                 unsafe { SetWindowPos(hwnd.0 as isize, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200) };
                             }
@@ -6600,8 +6600,6 @@ async fn overlay_step(app: tauri::AppHandle, step: String) -> Result<GameStepRes
         "show" => {
             let win = app.get_webview_window(OVERLAY_LABEL).ok_or_else(|| "A janela da mira não existe".to_string())?;
             win.show().map_err(|e| e.to_string())?;
-            hud_hotkey(app.clone());
-            hud_free_fullscreen();
             res("Mira visível na tela")
         }
         _ => Err("Etapa desconhecida".to_string()),
