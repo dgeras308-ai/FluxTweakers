@@ -1,4 +1,4 @@
-// Leitor de sensores do CLEAN. Usa a biblioteca LibreHardwareMonitorLib (MPL-2.0) e escreve
+﻿// Leitor de sensores do CLEAN. Usa a biblioteca LibreHardwareMonitorLib (MPL-2.0) e escreve
 // uma linha de JSON por segundo na saída padrão. O app lê essa linha e mostra no overlay.
 using System;
 using System.Collections.Generic;
@@ -17,17 +17,6 @@ namespace ClearSensors
         }
 
         // Procura o sensor pelo nome, na ordem de preferência; se nenhum casar, devolve o primeiro do tipo.
-        // "Core #3", "CPU Core #3" ou "CPU Core #3 Thread #1" -> "3"
-        private static string CoreNumber(string name)
-        {
-            int i = name.IndexOf("Core #", StringComparison.OrdinalIgnoreCase);
-            if (i < 0 || name.IndexOf("Effective", StringComparison.OrdinalIgnoreCase) >= 0) return null;
-            string rest = name.Substring(i + 6);
-            int end = 0;
-            while (end < rest.Length && char.IsDigit(rest[end])) end++;
-            return end == 0 ? null : rest.Substring(0, end);
-        }
-
         private static float? Pick(IHardware hw, SensorType type, string[] prefer)
         {
             foreach (string p in prefer)
@@ -132,26 +121,24 @@ namespace ClearSensors
                         cT = Pick(hw, SensorType.Temperature, new[] { "CPU Package", "Core (Tctl/Tdie)", "Core (Tdie)", "Core (Tctl)", "Core Max", "Tctl", "Tdie" });
                         cL = Pick(hw, SensorType.Load, new[] { "CPU Total" });
                         cP = Pick(hw, SensorType.Power, new[] { "CPU Package", "Package" });
-                        // clock só dos núcleos com carga >= 10% (como no Reset Explode): núcleo parado derruba a média
+                        // clock como no Reset Explode: média dos núcleos com carga >= 10%; nenhum ocupado, vale o maior
                         var load = new System.Collections.Generic.Dictionary<string, float>();
                         foreach (ISensor s in hw.Sensors)
                         {
-                            string k = CoreNumber(s.Name);
-                            if (k != null && s.SensorType == SensorType.Load && s.Value.HasValue)
-                                load[k] = load.ContainsKey(k) ? Math.Max(load[k], s.Value.Value) : s.Value.Value;
+                            var ml = System.Text.RegularExpressions.Regex.Match(s.Name, @"^CPU Core #(\d+)$");
+                            if (ml.Success && s.SensorType == SensorType.Load && s.Value.HasValue) load[ml.Groups[1].Value] = s.Value.Value;
                         }
-                        float sum = 0f, busy = 0f; int n = 0, nb = 0;
+                        float max = 0f, busy = 0f; int nb = 0;
                         foreach (ISensor s in hw.Sensors)
                         {
-                            string k = CoreNumber(s.Name);
-                            if (k != null && s.SensorType == SensorType.Clock && s.Value.HasValue)
-                            {
-                                sum += s.Value.Value; n++;
-                                if (load.ContainsKey(k) && load[k] >= 10f) { busy += s.Value.Value; nb++; }
-                            }
+                            var mc = System.Text.RegularExpressions.Regex.Match(s.Name, @"^(?:[PE]-)?Core #(\d+)$");
+                            if (!mc.Success || s.SensorType != SensorType.Clock || !s.Value.HasValue || s.Value.Value <= 0) continue;
+                            max = Math.Max(max, s.Value.Value);
+                            string k = mc.Groups[1].Value;
+                            if (load.ContainsKey(k) && load[k] >= 10f) { busy += s.Value.Value; nb++; }
                         }
                         if (nb > 0) cC = busy / nb;
-                        else if (n > 0) cC = sum / n;
+                        else if (max > 0) cC = max;
                     }
                     else if (hw.HardwareType == HardwareType.GpuAmd || hw.HardwareType == HardwareType.GpuNvidia || hw.HardwareType == HardwareType.GpuIntel)
                     {
@@ -172,8 +159,6 @@ namespace ClearSensors
                     }
                 }
 
-                cL = Avg(cpuQ, cL);
-                gL = Avg(gpuQ, gL);
 
                 try
                 {
@@ -185,7 +170,7 @@ namespace ClearSensors
                 {
                     return 0; // o app fechou a conversa: encerra
                 }
-                Thread.Sleep(200);
+                Thread.Sleep(1000); // mesmo intervalo do Reset Explode
             }
         }
     }

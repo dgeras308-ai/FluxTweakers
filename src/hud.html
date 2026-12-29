@@ -115,6 +115,8 @@ SOFTWARE.
     // estilo (pílula ou painel) e, a cada 1,5 s, segue o monitor do jogo e volta para o topo
     var last = null, vramMb = null;
     function ls(k, d){ try{ return localStorage.getItem(k) || d; }catch(e){ return d; } }
+    // nesta versão o overlay passa uma vez para o visual igual ao do Reset
+    try{ if(!localStorage.getItem('fx_hud_box_1')){ localStorage.setItem('fx_hud_style','box'); localStorage.setItem('fx_hud_box_1','1'); } }catch(e){}
     function keep(){
       var st = ls('fx_hud_style', 'pill');
       document.body.classList.toggle('panel', st === 'panel');
@@ -133,9 +135,9 @@ SOFTWARE.
       $('bFps').textContent = last ? $('fpsV').textContent : '—';
       $('bFt').textContent = last ? last.frametime.toFixed(1) + ' ms' : '';
       $('bLow').textContent = last ? '1% low ' + (last.low1 || '—') : 'aguardando jogo';
-      $('bGame').textContent = last ? last.app : '';
-      $('bGpu').textContent = join([txt('gpuV'), txt('gpuT'), S.gpu_clock != null ? Math.round(S.gpu_clock) + ' MHz' : '', txt('gpuW')]);
-      $('bCpu').textContent = join([txt('cpuV'), txt('cpuT'), S.cpu_clock != null ? (S.cpu_clock/1000).toFixed(2).replace('.', ',') + ' GHz' : '', txt('cpuW')]);
+      $('bGame').textContent = last ? last.app.replace(/\.exe$/i, '') : '';
+      $('bGpu').textContent = join([txt('gpuV'), txt('gpuT'), S.gpu_clock != null ? Math.round(S.gpu_clock) + ' MHz' : '']);
+      $('bCpu').textContent = join([txt('cpuV'), txt('cpuT'), S.cpu_clock != null ? (S.cpu_clock/1000).toFixed(2).replace('.', ',') + ' GHz' : '']);
       $('bVram').textContent = mem != null ? (mem/1024).toFixed(1).replace('.', ',') + ' GB' : '–';
       $('bRam').textContent = txt('ramV') || '–';
       var off = []; try{ off = JSON.parse(ls('fx_hud_off', '[]')); }catch(e){}

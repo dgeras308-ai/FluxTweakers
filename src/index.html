@@ -13339,7 +13339,7 @@ document.addEventListener('mousemove', (e)=>{
     document.querySelectorAll('#hudStyle button').forEach(x=>x.classList.toggle('on', x.dataset.style===getStyle()));
   }
   async function status(){ try{ return !!(await T().invoke('hud_status')); }catch(e){ return false; } }
-  const getStyle = ()=>{ try{ return localStorage.getItem('fx_hud_style') || 'pill'; }catch(e){ return 'pill'; } };
+  const getStyle = ()=>{ try{ if(!localStorage.getItem('fx_hud_box_1')){ localStorage.setItem('fx_hud_style','box'); localStorage.setItem('fx_hud_box_1','1'); } return localStorage.getItem('fx_hud_style') || 'pill'; }catch(e){ return 'pill'; } };
   async function turnOn(){ await T().invoke('hud_show',{ pos:getPos(), style:getStyle() }); setLs(ON_KEY,'1'); }
   async function turnOff(){ await T().invoke('hud_close'); setLs(ON_KEY,'0'); }
   document.addEventListener('click', async (e)=>{
@@ -13472,6 +13472,7 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.168', date:'29/12/2026', items:[ '<b>Painel caixa</b> igual ao do Reset Explode, já selecionado: mesma biblioteca de sensores, mesmo cálculo de clock e mesmo intervalo.' ] },
   { v:'1.1.167', date:'29/12/2026', items:[ '<b>Suas duas miras ovais</b> em destaque no topo do Overlay de mira.' ] },
   { v:'1.1.166', date:'29/12/2026', items:[ 'Overlay: novo estilo <b>Painel caixa</b> e FPS da janela em foco, como no Reset Explode.' ] },
   { v:'1.1.165', date:'29/12/2026', items:[ '<b>Mira</b> volta a ser ligada como antes da versão 1.1.154.' ] },
