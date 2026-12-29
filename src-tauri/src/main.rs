@@ -5288,7 +5288,6 @@ struct HudMonitorInfo {
 #[link(name = "user32")]
 extern "system" {
     fn MonitorFromWindow(hwnd: isize, flags: u32) -> isize;
-    fn GetWindowRect(hwnd: isize, rect: *mut [i32; 4]) -> i32;
     fn GetMonitorInfoW(monitor: isize, info: *mut HudMonitorInfo) -> i32;
     fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
     fn GetWindowLongW(hwnd: isize, index: i32) -> i32;
@@ -5375,7 +5374,7 @@ fn hud_place(win: &tauri::WebviewWindow, pos: &str, style: Option<&str>) -> Resu
         })
         .unwrap_or(primary);
     let scale = mon.scale_factor();
-    let (lw, lh) = if style == Some("panel") { (340.0, 240.0) } else { (HUD_W, HUD_H) };
+    let (lw, lh) = if style == Some("box") { (280.0, 240.0) } else if style == Some("panel") { (340.0, 240.0) } else { (HUD_W, HUD_H) };
     let w = (lw * scale) as i32;
     let h = (lh * scale) as i32;
     let margin = (14.0 * scale) as i32;
@@ -6220,9 +6219,6 @@ static PM_LAST_GAME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32
 
 /// FPS do processo `pid` pelo PresentMon (None se ele for o CLEAN, um app comum, ou não estiver desenhando).
 fn pm_fps_for_pid(pid: u32) -> Option<(f64, String)> {
-    if !hud_is_game(pid) {
-        return None;
-    }
     let now = std::time::Instant::now();
     let own_pid = std::process::id();
     if pid == 0 || pid == own_pid {
@@ -6374,88 +6370,6 @@ fn pm_detail(name: &str) -> (Vec<f64>, Option<f64>) {
     (recent, Some((1000.0 / p99).round()))
 }
 
-/// Programas que o próprio Windows (Barra de Jogos) já reconheceu como jogo.
-#[cfg(target_os = "windows")]
-fn hud_windows_games(path: &str) -> bool {
-    static CACHE: Mutex<Option<(std::time::Instant, String)>> = Mutex::new(None);
-    let Ok(mut c) = CACHE.lock() else { return false };
-    if c.as_ref().map(|(t, _)| t.elapsed().as_secs() > 30).unwrap_or(true) {
-        let mut cmd = Command::new("reg");
-        cmd.args(["query", "HKCU\\System\\GameConfigStore\\Children", "/s", "/v", "MatchedExeFullPath"]);
-        cmd.creation_flags(CREATE_NO_WINDOW);
-        let text = cmd.output().map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase()).unwrap_or_default();
-        *c = Some((std::time::Instant::now(), text));
-    }
-    c.as_ref()
-        .map(|(_, text)| text.lines().any(|l| l.trim_end().ends_with(path)))
-        .unwrap_or(false)
-}
-
-/// O overlay só mede jogo: pasta de loja/jogo conhecido, ou programa em foco cobrindo a tela inteira.
-fn hud_is_game(pid: u32) -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        // quem já foi reconhecido continua valendo depois de um Alt+Tab
-        static SEEN: Mutex<Vec<u32>> = Mutex::new(Vec::new());
-        if pid == 0 || pid == std::process::id() {
-            return false;
-        }
-        let Some(path) = etw_fps::process_path(pid) else {
-            // alguns anti-cheats escondem o caminho do jogo: aí vale a tela cheia
-            return hud_covers_screen(pid);
-        };
-        let path = path.to_lowercase();
-        let name = path.rsplit('\\').next().unwrap_or("").to_string();
-        let own = std::env::current_exe()
-            .ok()
-            .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()))
-            .unwrap_or_default();
-        if hud_is_not_game(&name, &own) {
-            return false;
-        }
-        const FOLDERS: [&str; 10] = ["\\steamapps\\common\\", "\\epic games\\", "\\riot games\\", "\\rockstar games\\", "\\fivem\\", "\\xboxgames\\", "\\ea games\\", "\\ubisoft game launcher\\games\\", "\\gog galaxy\\games\\", "\\games\\"];
-        const EXES: [&str; 10] = ["gtaprocess", "gta5", "cs2.exe", "valorant-win64", "fortniteclient", "robloxplayer", "javaw.exe", "league of legends.exe", "gta_sa", "tslgame"];
-        // lançadores e telinhas que moram nas mesmas pastas
-        const NOT: [&str; 7] = ["launcher", "crashhandler", "crashpad", "cefprocess", "webhelper", "wallpaper", "riotclient"];
-        if NOT.iter().any(|x| name.contains(x)) {
-            return false;
-        }
-        let known = FOLDERS.iter().any(|x| path.contains(x)) || EXES.iter().any(|x| name.contains(x)) || hud_windows_games(&path);
-        let Ok(mut seen) = SEEN.lock() else { return known };
-        if known || seen.contains(&pid) {
-            return true;
-        }
-        if hud_covers_screen(pid) {
-            seen.push(pid);
-            return true;
-        }
-    }
-    let _ = pid;
-    false
-}
-
-/// A janela em foco é desse processo e ocupa o monitor inteiro (tela cheia ou sem bordas)?
-#[cfg(target_os = "windows")]
-fn hud_covers_screen(pid: u32) -> bool {
-    if pm_foreground_pid() != pid {
-        return false;
-    }
-    unsafe {
-        let hwnd = GetForegroundWindow();
-        // overlay de outro programa (clique atravessa ou janela de ferramenta) não é jogo
-        if GetWindowLongW(hwnd, -20) & (0x20 | 0x80) != 0 {
-            return false;
-        }
-        let mut r = [0i32; 4];
-        let mut info = HudMonitorInfo { size: std::mem::size_of::<HudMonitorInfo>() as u32, ..Default::default() };
-        if GetWindowRect(hwnd, &mut r) == 0 || GetMonitorInfoW(MonitorFromWindow(hwnd, 2), &mut info) == 0 {
-            return false;
-        }
-        let m = info.monitor;
-        r[0] <= m[0] && r[1] <= m[1] && r[2] >= m[2] && r[3] >= m[3]
-    }
-}
-
 /// FPS pelo ETW: janela em foco; sem quadros dela, o programa que mais usa a GPU ou o último jogo.
 fn etw_best(fg: u32) -> Option<serde_json::Value> {
     #[cfg(target_os = "windows")]
@@ -6471,7 +6385,7 @@ fn etw_best(fg: u32) -> Option<serde_json::Value> {
                 continue;
             }
             let Some(name) = etw_fps::process_name(pid) else { continue };
-            if hud_is_not_game(&name.to_lowercase(), &own_exe) || !hud_is_game(pid) {
+            if hud_is_not_game(&name.to_lowercase(), &own_exe) {
                 continue;
             }
             if let Some(s) = etw_fps::stats(pid) {

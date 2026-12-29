@@ -57,10 +57,25 @@ SOFTWARE.
   .box .l span{text-align:right;color:#ff9a1f;} .box small{font-size:10px;margin-left:2px;vertical-align:top;}
   .box .n{color:#2fd0ff;} .box .m{color:#35d07f;} .box .f{color:#e58b8b;} .box .f span{color:#fff;}
   .box .x{font-size:13px;color:#ddd;margin-top:3px;} .box canvas{display:block;width:230px;height:28px;margin-top:3px;}
+  /* painel caixa (visual do Reset Explode) */
+  .bx{display:none;box-sizing:border-box;width:264px;padding:10px 13px;border-radius:6px;background:rgba(0,0,0,.8);border:1px solid rgba(255,255,255,.2);color:#f5f5f5;font:12px/1.55 "Cascadia Mono",Consolas,monospace;}
+  body.caixa .pill{display:none;} body.caixa .bx{display:block;} body.caixa #row{align-items:flex-start;}
+  .bx b{font-size:24px;} .bx i{font-style:normal;color:#8c8c8c;} .bx canvas{display:block;width:230px;height:28px;margin:6px 0 4px;border-bottom:1px solid rgba(255,255,255,.2);}
+  .bx .l{display:grid;grid-template-columns:44px 1fr;white-space:nowrap;} .bx .g{color:#6a6a6a;font-size:10px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 </style>
 </head>
 <body>
 <div id="row">
+  <div class="bx">
+    <div id="bFpsRow"><b id="bFps">—</b><i> FPS</i> &nbsp;<i id="bFt"></i></div>
+    <i id="bLow">aguardando jogo</i>
+    <canvas id="bGraph" width="230" height="28"></canvas>
+    <div class="l" id="bGpuRow"><i>GPU</i><span id="bGpu">–</span></div>
+    <div class="l" id="bVramRow"><i>VRAM</i><span id="bVram">–</span></div>
+    <div class="l" id="bCpuRow"><i>CPU</i><span id="bCpu">–</span></div>
+    <div class="l" id="bRamRow"><i>RAM</i><span id="bRam">–</span></div>
+    <div class="g" id="bGame"></div>
+  </div>
   <div class="box">
     <div class="l m" id="rGpu"><i>GPU</i><span id="gT"></span><span id="gL"></span><span id="gC"></span></div>
     <div class="l m" id="pVramRow" hidden><i>MEM</i><span id="pVram"></span></div>
@@ -103,12 +118,38 @@ SOFTWARE.
     function keep(){
       var st = ls('fx_hud_style', 'pill');
       document.body.classList.toggle('panel', st === 'panel');
+      document.body.classList.toggle('caixa', st === 'box');
       inv('hud_keep', { pos: ls('fx_hud_pos', 'top-center'), style: st }).catch(function(){});
     }
     keep(); window.addEventListener('storage', keep); setInterval(keep, 300);
     function text(ids){ return ids.map(function(i){ var e = $(i); return e.hidden ? '' : e.textContent; }).filter(function(t){ return t && t !== '–'; }).join('  ') || '–'; }
     function val(id, v, unit){ $(id).innerHTML = v == null ? '' : Math.round(v) + '<small>' + unit + '</small>'; }
     function shown(id){ var n = parseFloat($(id).textContent.replace(',', '.')); return isNaN(n) ? null : n; }
+    function drawBox(){
+      var S = sens || {};
+      function join(a){ return a.filter(Boolean).join('  ') || '–'; }
+      function txt(id){ var e = $(id), t = e.textContent; return e.hidden || t === '–' ? '' : t; }
+      var mem = S.gpu_mem_mb != null ? S.gpu_mem_mb : vramMb;
+      $('bFps').textContent = last ? $('fpsV').textContent : '—';
+      $('bFt').textContent = last ? last.frametime.toFixed(1) + ' ms' : '';
+      $('bLow').textContent = last ? '1% low ' + (last.low1 || '—') : 'aguardando jogo';
+      $('bGame').textContent = last ? last.app : '';
+      $('bGpu').textContent = join([txt('gpuV'), txt('gpuT'), S.gpu_clock != null ? Math.round(S.gpu_clock) + ' MHz' : '', txt('gpuW')]);
+      $('bCpu').textContent = join([txt('cpuV'), txt('cpuT'), S.cpu_clock != null ? (S.cpu_clock/1000).toFixed(2).replace('.', ',') + ' GHz' : '', txt('cpuW')]);
+      $('bVram').textContent = mem != null ? (mem/1024).toFixed(1).replace('.', ',') + ' GB' : '–';
+      $('bRam').textContent = txt('ramV') || '–';
+      var off = []; try{ off = JSON.parse(ls('fx_hud_off', '[]')); }catch(e){}
+      [['fps','bFpsRow'],['low','bLow'],['graph','bGraph'],['gpu','bGpuRow'],['vram','bVramRow'],['cpu','bCpuRow'],['ram','bRamRow'],['game','bGame']]
+        .forEach(function(x){ $(x[1]).style.display = off.indexOf(x[0]) >= 0 ? 'none' : ''; });
+      var g = $('bGraph').getContext('2d'), ft = (last && last.ft) || [];
+      g.clearRect(0,0,230,28);
+      if(ft.length < 2) return;
+      var avg = ft.reduce(function(a,b){ return a+b; },0)/ft.length, max = Math.max(Math.max.apply(null, ft), avg*2);
+      g.beginPath(); g.strokeStyle = '#fff';
+      ft.forEach(function(v,i){ var x = i*230/(ft.length-1), y = 27 - 26*Math.min(1, v/max); if(i) g.lineTo(x,y); else g.moveTo(x,y); });
+      g.stroke();
+    }
+    setInterval(drawBox, 500);
     function drawPanel(){
       var S = sens || {};
       val('gT', shown('gpuT'), '°C'); val('gL', shown('gpuV'), '%'); val('gC', S.gpu_clock, 'MHz');
