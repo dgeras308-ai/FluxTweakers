@@ -13500,6 +13500,7 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.173', date:'31/12/2026', items:[ 'Removida a animação dos blocos surgindo ao trocar de aba.' ] },
   { v:'1.1.172', date:'31/12/2026', items:[ 'Abas abrem <b>na hora</b>, sem animação de entrada.' ] },
   { v:'1.1.168', date:'29/12/2026', items:[ '<b>Painel caixa</b> igual ao do Reset Explode, já selecionado: mesma biblioteca de sensores, mesmo cálculo de clock e mesmo intervalo.' ] },
   { v:'1.1.167', date:'29/12/2026', items:[ '<b>Suas duas miras ovais</b> em destaque no topo do Overlay de mira.' ] },
@@ -14545,14 +14546,7 @@ window.fxMorph = (btn, text, ms = 1600) => {
     });
   }
 
-  // 5. carregar e revelar
-  function reveal() {
-    const main = document.getElementById('scoreBoard')?.parentElement; if (!main) return;
-    let els = [...main.children].filter(x => x.offsetHeight);
-    els = els.flatMap(x => x.offsetHeight > 300 && x.children.length > 1 ? [...x.children].filter(c => c.offsetHeight) : [x]);
-    els.slice(0, 24).forEach((x, i) => x.animate([{ opacity: 0, translate: '0 18px', filter: 'blur(6px)' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }], { duration: 420, delay: i * 45, fill: 'backwards', easing: 'ease-out' }));
-  }
-  addEventListener('click', e => { if (hit(e, '#tabs button')) setTimeout(reveal, 30); });
+  // 5. carregando
   const skel = () => $$('#cphName,#hudCmpOut').forEach(x => x.classList.toggle('fx-skel', x.textContent.startsWith('Carregando')));
 
   // 6. botão vira progresso
