@@ -3342,7 +3342,6 @@
 
   /* ===== animações v1.1.169 ===== */
   .switch *, .switch *::before{transition-timing-function:cubic-bezier(.34,1.8,.5,1)!important;transition-duration:.45s}
-  .fx-magnet{transition:translate .25s cubic-bezier(.34,1.6,.5,1),background .2s,border-color .2s,box-shadow .2s}
   .fx-hold{touch-action:none;user-select:none;background-image:linear-gradient(#e11d48,#e11d48)!important;background-repeat:no-repeat!important;background-size:0% 100%!important}
   .fx-hold.fx-holding{background-size:100% 100%!important;transition:background-size 1.2s linear!important;color:#fff!important}
   .fx-busy{position:relative!important;overflow:hidden!important;pointer-events:none}
@@ -3362,6 +3361,9 @@
   .fx-balloon{position:fixed;z-index:9500;pointer-events:none;padding:5px 10px;border-radius:9px;background:#fff;color:#111;font:700 13px sans-serif;transform-origin:50% 140%;translate:-50% -100%;scale:0;transition:scale .3s cubic-bezier(.34,1.8,.5,1)}
   .fx-balloon.show{scale:1}
   .fx-balloon::after{content:"";position:absolute;left:50%;bottom:-4px;width:8px;height:8px;background:#fff;rotate:45deg;translate:-50% 0}
+  :root[data-color-theme="preto"]{accent-color:#fff}
+  :root[data-color-theme="preto"] ::selection{background:#555;color:#fff}
+  :root[data-color-theme="preto"] img[src*="logo"]{filter:grayscale(1) brightness(1.3)}
 </style>
 </head>
 <body>
@@ -14524,18 +14526,6 @@ window.fxMorph = (btn, text, ms = 1600) => {
   addEventListener('keydown', e => { const b = hit(e, HOLD); if (b && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); start(b); } });
   addEventListener('click', e => { const b = hit(e, HOLD); if (b && !b._fxOk) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
-  // 3. botão ímã
-  const MAG = '.home-hero-btn,.home-action-btn,.pp-apply,.preset-btn-highlight,.preset-btn-performance,.preset-btn-ultra,.pf-btn,.login-btn,.at-run';
-  let mag = null;
-  addEventListener('pointermove', e => {
-    const b = hit(e, MAG);
-    if (mag && mag !== b) mag.style.translate = '';
-    mag = b; if (!b) return;
-    b.classList.add('fx-magnet');
-    const r = b.getBoundingClientRect();
-    b.style.translate = `${(e.clientX - r.left - r.width / 2) * .22}px ${(e.clientY - r.top - r.height / 2) * .35}px`;
-  });
-
   // 4. aba deslizante
   const TABS = '#tabs,.gm-seg,.sxa-seg,.diag-seg,.auth-tabs,.cph-tabs,.ks-seg';
   const last = new Map();
@@ -14640,6 +14630,47 @@ window.fxMorph = (btn, text, ms = 1600) => {
   const update = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; slide(); skel(); }); };
   new MutationObserver(update).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   addEventListener('resize', update); update();
+})();
+</script>
+<script>
+/* ===== tema preto: troca todo azul/ciano/roxo por cinza (v1.1.171) ===== */
+(() => {
+  const root = document.documentElement, saved = new Map();
+  const RE = /#[0-9a-f]{8}\b|#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|rgba?\([^()]*\)/gi;
+  const gray = t => {
+    let v, a = '';
+    if (t[0] === '#') { let h = t.slice(1); if (h.length === 3) h = [...h].map(c => c + c).join(''); v = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); a = h.slice(6); }
+    else { const n = t.match(/[\d.]+%?/g); if (!n || n.length < 3) return t; v = n.slice(0, 3).map(Number); a = n[3] || ''; }
+    const [r, g, b] = v, max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (!d || d / max < .18) return t;
+    let h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+    if (h < 170 || h > 290) return t;
+    const l = Math.round((max + min) / 2);
+    if (t[0] === '#') return '#' + l.toString(16).padStart(2, '0').repeat(3) + a;
+    return a ? `rgba(${l}, ${l}, ${l}, ${a})` : `rgb(${l}, ${l}, ${l})`;
+  };
+  const conv = s => s.replace(RE, gray);
+  const put = (key, get, set) => { const old = get(), neu = conv(old); if (neu !== old) { if (!saved.has(key)) saved.set(key, [old, set]); set(neu); } };
+  const keys = new WeakMap(), key = (o, k) => { let m = keys.get(o); if (!m) keys.set(o, m = {}); return m[k] || (m[k] = {}); };
+  const rules = list => [...list].forEach(r => {
+    if (r.style) put(key(r, 'css'), () => r.style.cssText, v => r.style.cssText = v);
+    if (r.cssRules) rules(r.cssRules);
+  });
+  const element = el => ['style', 'fill', 'stroke', 'stop-color'].forEach(at => {
+    if (el.hasAttribute(at)) put(key(el, at), () => el.getAttribute(at), v => el.setAttribute(at, v));
+  });
+  const tree = n => { if (n.nodeType !== 1) return; if (n.tagName === 'STYLE' && n.sheet) rules(n.sheet.cssRules); element(n); n.querySelectorAll('[style],[fill],[stroke],[stop-color],style').forEach(x => x.tagName === 'STYLE' ? x.sheet && rules(x.sheet.cssRules) : element(x)); };
+  let on = false;
+  const obs = new MutationObserver(ms => ms.forEach(m => m.type === 'attributes' ? element(m.target) : m.addedNodes.forEach(tree)));
+  const apply = () => {
+    const black = root.dataset.colorTheme === 'preto';
+    if (black === on) return; on = black;
+    if (black) { [...document.styleSheets].forEach(sh => { try { rules(sh.cssRules); } catch (_) {} }); tree(root);
+      obs.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'fill', 'stroke'] }); }
+    else { obs.disconnect(); saved.forEach(([old, set]) => set(old)); saved.clear(); }
+  };
+  new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-color-theme'] });
+  apply();
 })();
 </script>
 </body>
