@@ -3351,10 +3351,6 @@
   .fx-slide>.on,.fx-slide>.active{background:transparent!important;box-shadow:none!important}
   .pp-loading,.power-plan-empty,.fx-skel{border-radius:12px;background-image:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.09) 50%,transparent 70%)!important;background-size:250% 100%!important;animation:fxShine 1.3s linear infinite!important}
   @keyframes fxShine{from{background-position:150% 0}to{background-position:-100% 0}}
-  .search-box{transition:max-width .5s cubic-bezier(.34,1.35,.5,1),border-radius .3s;max-width:100%;overflow:hidden}
-  .search-box:not(:focus-within):not(.fx-has){max-width:44px;cursor:pointer;border-radius:22px}
-  .search-box:not(:focus-within):not(.fx-has)>:not(.search-icon){opacity:0;pointer-events:none}
-  .search-box .search-icon{flex:0 0 auto}
   .fx-menu{position:fixed;z-index:9000;display:flex;flex-direction:column;gap:4px;min-width:190px;padding:8px;border-radius:14px;background:#14161c;border:1px solid var(--border);box-shadow:0 18px 50px rgba(0,0,0,.55);scale:.15;opacity:0;visibility:hidden;transition:scale .4s cubic-bezier(.34,1.5,.5,1),opacity .18s,visibility .4s}
   .fx-menu.open{scale:1;opacity:1;visibility:visible}
   .fx-menu>button{text-align:left;width:100%;color:#fff}
@@ -3368,6 +3364,8 @@
   /* abas abrem na hora, sem animação de entrada */
   .panel, .panel > *, .panel > * > *, .panel-head, .panel .cardIn:not(.just-toggled),
   .panel .setting-row:not(.just-toggled), .panel .acc-section, .panel .acc-inner, .panel .acc-inner > *{animation:none !important;}
+  /* sem a caixa de pesquisa de ajustes */
+  .search-box{display:none !important;}
 </style>
 </head>
 <body>
@@ -13500,6 +13498,7 @@ document.addEventListener('mousemove', (e)=>{
 // ---------- Novidades da versão: aparece 1x depois que o app atualiza ----------
 // Toda versão nova precisa de uma entrada aqui (a mais nova primeiro).
 const APP_CHANGELOG = [
+  { v:'1.1.174', date:'31/12/2026', items:[ 'Removida a caixa de pesquisa de ajustes.' ] },
   { v:'1.1.173', date:'31/12/2026', items:[ 'Removida a animação dos blocos surgindo ao trocar de aba.' ] },
   { v:'1.1.172', date:'31/12/2026', items:[ 'Abas abrem <b>na hora</b>, sem animação de entrada.' ] },
   { v:'1.1.168', date:'29/12/2026', items:[ '<b>Painel caixa</b> igual ao do Reset Explode, já selecionado: mesma biblioteca de sensores, mesmo cálculo de clock e mesmo intervalo.' ] },
@@ -14595,15 +14594,6 @@ window.fxMorph = (btn, text, ms = 1600) => {
     addEventListener('scroll', close, true);
     menu.addEventListener('click', e => { if (e.target.closest('button')) close(); });
   }
-
-  // 8. busca que abre
-  $$('.search-box').forEach(box => {
-    const inp = box.querySelector('input'); if (!inp) return;
-    box.addEventListener('click', e => { if (!e.target.closest('button')) inp.focus(); });
-    const has = () => box.classList.toggle('fx-has', !!inp.value);
-    inp.addEventListener('input', has); inp.addEventListener('blur', has);
-    box.addEventListener('click', () => setTimeout(has));
-  });
 
   // 9. balão com peso
   const bal = Object.assign(document.createElement('div'), { className: 'fx-balloon' });
