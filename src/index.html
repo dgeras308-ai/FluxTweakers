@@ -3339,6 +3339,29 @@
   .mk-minha{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);color:var(--text);font:inherit;cursor:pointer}
   .mk-minha:hover{border-color:var(--accent)}.mk-minha span{display:block;width:190px;height:130px;border-radius:10px;background:#fff;overflow:hidden;pointer-events:none}
   .mk-minha span svg{width:100%;height:100%}.mk-minha b{font-size:13px;pointer-events:none}
+
+  /* ===== animações v1.1.169 ===== */
+  .switch *, .switch *::before{transition-timing-function:cubic-bezier(.34,1.8,.5,1)!important;transition-duration:.45s}
+  .fx-magnet{transition:translate .25s cubic-bezier(.34,1.6,.5,1),background .2s,border-color .2s,box-shadow .2s}
+  .fx-hold{touch-action:none;user-select:none;background-image:linear-gradient(#e11d48,#e11d48)!important;background-repeat:no-repeat!important;background-size:0% 100%!important}
+  .fx-hold.fx-holding{background-size:100% 100%!important;transition:background-size 1.2s linear!important;color:#fff!important}
+  .fx-busy{position:relative!important;overflow:hidden!important;pointer-events:none}
+  .fx-busy::after{content:"";position:absolute;left:0;bottom:0;top:0;width:var(--p,0%);background:color-mix(in srgb,var(--accent) 45%,transparent);transition:width .35s ease;pointer-events:none}
+  .fx-slide{position:relative;isolation:isolate}
+  .fx-slide::before{content:""!important;position:absolute;z-index:-1;left:0;top:0;width:var(--iw,0);height:var(--ih,0);translate:var(--ix,0) var(--iy,0);border-radius:var(--ir,9px);background:color-mix(in srgb,var(--accent) 28%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent);transition:translate .45s cubic-bezier(.34,1.45,.5,1),width .45s cubic-bezier(.34,1.45,.5,1),height .3s;pointer-events:none;opacity:1;right:auto;bottom:auto}
+  .fx-slide>.on,.fx-slide>.active{background:transparent!important;box-shadow:none!important}
+  .pp-loading,.power-plan-empty,.fx-skel{border-radius:12px;background-image:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.09) 50%,transparent 70%)!important;background-size:250% 100%!important;animation:fxShine 1.3s linear infinite!important}
+  @keyframes fxShine{from{background-position:150% 0}to{background-position:-100% 0}}
+  .search-box{transition:max-width .5s cubic-bezier(.34,1.35,.5,1),border-radius .3s;max-width:100%;overflow:hidden}
+  .search-box:not(:focus-within):not(.fx-has){max-width:44px;cursor:pointer;border-radius:22px}
+  .search-box:not(:focus-within):not(.fx-has)>:not(.search-icon){opacity:0;pointer-events:none}
+  .search-box .search-icon{flex:0 0 auto}
+  .fx-menu{position:fixed;z-index:9000;display:flex;flex-direction:column;gap:4px;min-width:190px;padding:8px;border-radius:14px;background:#14161c;border:1px solid var(--border);box-shadow:0 18px 50px rgba(0,0,0,.55);scale:.15;opacity:0;visibility:hidden;transition:scale .4s cubic-bezier(.34,1.5,.5,1),opacity .18s,visibility .4s}
+  .fx-menu.open{scale:1;opacity:1;visibility:visible}
+  .fx-menu>button{text-align:left;width:100%;color:#fff}
+  .fx-balloon{position:fixed;z-index:9500;pointer-events:none;padding:5px 10px;border-radius:9px;background:#fff;color:#111;font:700 13px sans-serif;transform-origin:50% 140%;translate:-50% -100%;scale:0;transition:scale .3s cubic-bezier(.34,1.8,.5,1)}
+  .fx-balloon.show{scale:1}
+  .fx-balloon::after{content:"";position:absolute;left:50%;bottom:-4px;width:8px;height:8px;background:#fff;rotate:45deg;translate:-50% 0}
 </style>
 </head>
 <body>
@@ -14448,6 +14471,155 @@ document.getElementById('copyBtn').onclick = ()=>{
   setTimeout(()=> b.textContent = old, 1200);
 };
 
+</script>
+<script>
+/* ===== animações v1.1.169 ===== */
+(() => {
+  const $$ = (s, r = document) => r.querySelectorAll(s);
+  const hit = (e, s) => e.target instanceof Element ? e.target.closest(s) : null;
+  const spring = 'cubic-bezier(.34,1.9,.5,1)';
+
+  // 1. botão elástico
+  addEventListener('pointerdown', e => {
+    const b = hit(e, 'button,.switch,[role="button"]'); if (!b || b.disabled) return;
+    const a = b.animate({ scale: ['1', '.9'] }, { duration: 110, fill: 'forwards' });
+    const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      a.cancel(); b.animate({ scale: ['.9', '1.07', '.97', '1'] }, { duration: 480, easing: spring }); };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }, true);
+
+  // 2. segurar pra confirmar / excluir
+  const HOLD = '#deleteProfileBtn,[data-action="delete"],[data-action="delete-key"],[data-act="del"],#dbRemoveBtn';
+  let timer = 0, held = null;
+  const cancel = () => { clearTimeout(timer); if (held) held.classList.remove('fx-holding'); held = null; };
+  const start = b => {
+    cancel(); held = b; b.classList.add('fx-hold'); void b.offsetWidth; b.classList.add('fx-holding');
+    timer = setTimeout(() => { cancel(); b._fxOk = true;
+      b.click(); if (b.dataset.confirm === '1') b.click(); b._fxOk = false; }, 1200);
+  };
+  addEventListener('pointerdown', e => { const b = hit(e, HOLD); if (b && !b.disabled && e.button === 0) start(b); });
+  ['pointerup', 'pointercancel', 'keyup', 'blur'].forEach(t => addEventListener(t, cancel));
+  addEventListener('pointerout', e => { if (held && !held.contains(e.relatedTarget)) cancel(); });
+  addEventListener('keydown', e => { const b = hit(e, HOLD); if (b && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); start(b); } });
+  addEventListener('click', e => { const b = hit(e, HOLD); if (b && !b._fxOk) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
+  // 3. botão ímã
+  const MAG = '.home-hero-btn,.home-action-btn,.pp-apply,.preset-btn-highlight,.preset-btn-performance,.preset-btn-ultra,.pf-btn,.login-btn,.at-run';
+  let mag = null;
+  addEventListener('pointermove', e => {
+    const b = hit(e, MAG);
+    if (mag && mag !== b) mag.style.translate = '';
+    mag = b; if (!b) return;
+    b.classList.add('fx-magnet');
+    const r = b.getBoundingClientRect();
+    b.style.translate = `${(e.clientX - r.left - r.width / 2) * .22}px ${(e.clientY - r.top - r.height / 2) * .35}px`;
+  });
+
+  // 4. aba deslizante
+  const TABS = '#tabs,.gm-seg,.sxa-seg,.diag-seg,.auth-tabs,.cph-tabs,.ks-seg';
+  const last = new Map();
+  function slide() {
+    $$(TABS).forEach(box => {
+      const on = box.querySelector(':scope > .active, :scope > .on, :scope > * > .active');
+      if (!on || !on.offsetWidth) return;
+      const key = box.id || box.className.replace(' fx-slide', '');
+      const pos = { '--ix': on.offsetLeft + 'px', '--iy': on.offsetTop + 'px', '--iw': on.offsetWidth + 'px', '--ih': on.offsetHeight + 'px', '--ir': getComputedStyle(on).borderRadius };
+      const set = p => Object.entries(p).forEach(([k, v]) => box.style.getPropertyValue(k) !== v && box.style.setProperty(k, v));
+      if (!box.classList.contains('fx-slide')) { box.classList.add('fx-slide'); if (last.has(key)) { set(last.get(key)); void box.offsetWidth; } }
+      set(pos); last.set(key, pos);
+    });
+  }
+
+  // 5. carregar e revelar
+  function reveal() {
+    const main = document.getElementById('scoreBoard')?.parentElement; if (!main) return;
+    let els = [...main.children].filter(x => x.offsetHeight);
+    els = els.flatMap(x => x.offsetHeight > 300 && x.children.length > 1 ? [...x.children].filter(c => c.offsetHeight) : [x]);
+    els.slice(0, 24).forEach((x, i) => x.animate([{ opacity: 0, translate: '0 18px', filter: 'blur(6px)' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }], { duration: 420, delay: i * 45, fill: 'backwards', easing: 'ease-out' }));
+  }
+  addEventListener('click', e => { if (hit(e, '#tabs button')) setTimeout(reveal, 30); });
+  const skel = () => $$('#cphName,#hudCmpOut').forEach(x => x.classList.toggle('fx-skel', x.textContent.startsWith('Carregando')));
+
+  // 6. botão vira progresso
+  const BUSY = '#ramCleanNowBtn,#homeActRamClean,#rescanPowerPlansBtn,#rescanGamesBtn,#diagDeepScanBtn,#pfRunBtn,#ocApply,#ocSmuApply,#pioApply,#dbRemoveBtn,.at-run,.dns-btn';
+  let clicked = null, when = 0;
+  addEventListener('click', e => { const b = hit(e, BUSY); if (b) { clicked = b; when = Date.now(); } }, true);
+  function progress(b) {
+    if (b._fx) return b._fx;
+    let p = 8, n = 0, end = 0;
+    b.classList.add('fx-busy'); b.style.setProperty('--p', p + '%');
+    const t = setInterval(() => { p += (92 - p) * .08; b.style.setProperty('--p', p + '%'); }, 200);
+    return b._fx = {
+      add() { n++; clearTimeout(end); },
+      done() { if (--n > 0) return; end = setTimeout(() => { clearInterval(t); b.style.setProperty('--p', '100%');
+        setTimeout(() => { b.classList.remove('fx-busy'); b.style.removeProperty('--p'); b._fx = null; }, 450); }, 250); }
+    };
+  }
+  try {
+    const core = window.__TAURI__.core, real = core.invoke;
+    core.invoke = function (...args) {
+      const b = clicked && (Date.now() - when < 400 || clicked._fx) && Date.now() - when < 1500 ? clicked : null;
+      const job = b ? progress(b) : null; if (job) job.add();
+      const r = real.apply(this, args);
+      if (job) Promise.resolve(r).then(() => job.done(), () => job.done());
+      return r;
+    };
+  } catch (_) {}
+
+  // 7. menu que nasce do botão
+  const items = ['exportConfigBtn', 'importConfigBtn', 'saveProfileBtn', 'deleteProfileBtn'].map(id => document.getElementById(id)).filter(Boolean);
+  if (items.length) {
+    const more = Object.assign(document.createElement('button'), { type: 'button', className: 'preset-btn', textContent: '⋯', title: 'Mais opções' });
+    const menu = Object.assign(document.createElement('div'), { className: 'fx-menu' });
+    items[0].before(more); items.forEach(i => menu.append(i)); document.body.append(menu);
+    const close = () => menu.classList.remove('open');
+    more.addEventListener('click', () => {
+      if (menu.classList.contains('open')) return close();
+      const r = more.getBoundingClientRect(), right = r.left + 200 > innerWidth, up = r.bottom + 200 > innerHeight;
+      menu.style.left = right ? 'auto' : r.left + 'px'; menu.style.right = right ? (innerWidth - r.right) + 'px' : 'auto';
+      menu.style.top = up ? 'auto' : r.bottom + 6 + 'px'; menu.style.bottom = up ? (innerHeight - r.top + 6) + 'px' : 'auto';
+      menu.style.transformOrigin = `${right ? 'right' : 'left'} ${up ? 'bottom' : 'top'}`;
+      menu.classList.add('open');
+    });
+    addEventListener('pointerdown', e => { if (!menu.contains(e.target) && e.target !== more) close(); });
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    addEventListener('scroll', close, true);
+    menu.addEventListener('click', e => { if (e.target.closest('button')) close(); });
+  }
+
+  // 8. busca que abre
+  $$('.search-box').forEach(box => {
+    const inp = box.querySelector('input'); if (!inp) return;
+    box.addEventListener('click', e => { if (!e.target.closest('button')) inp.focus(); });
+    const has = () => box.classList.toggle('fx-has', !!inp.value);
+    inp.addEventListener('input', has); inp.addEventListener('blur', has);
+    box.addEventListener('click', () => setTimeout(has));
+  });
+
+  // 9. balão com peso
+  const bal = Object.assign(document.createElement('div'), { className: 'fx-balloon' });
+  document.body.append(bal);
+  let rg = null, x = 0, y = 0, lx = 0, ang = 0, vel = 0, raf = 0;
+  const target = () => { const r = rg.getBoundingClientRect(), k = (rg.value - (+rg.min || 0)) / ((+(rg.max || 100) - (+rg.min || 0)) || 1); return [r.left + 8 + k * (r.width - 16), r.top - 10]; };
+  function tick() {
+    if (!rg) return;
+    const [tx, ty] = target(); x += (tx - x) * .3; y = ty;
+    vel += (Math.max(-35, Math.min(35, (lx - x) * 3)) - ang) * .12; vel *= .82; ang += vel; lx = x;
+    bal.textContent = rg.value; bal.style.left = x + 'px'; bal.style.top = y + 'px'; bal.style.rotate = ang + 'deg';
+    raf = requestAnimationFrame(tick);
+  }
+  addEventListener('pointerdown', e => {
+    const r = hit(e, 'input[type="range"]'); if (!r || r.disabled) return;
+    cancelAnimationFrame(raf); rg = r; [x, y] = target(); lx = x; ang = vel = 0; bal.classList.add('show'); tick();
+  }, true);
+  const drop = () => { bal.classList.remove('show'); setTimeout(() => { if (!bal.classList.contains('show')) { cancelAnimationFrame(raf); rg = null; } }, 300); };
+  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+
+  let queued = false;
+  const update = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; slide(); skel(); }); };
+  new MutationObserver(update).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  addEventListener('resize', update); update();
+})();
 </script>
 </body>
 </html>
