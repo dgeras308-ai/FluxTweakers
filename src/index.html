@@ -4620,7 +4620,7 @@ async function copyText(text){
   }catch(e){}
   try{ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; }
 }
-function flashBtn(btn, txt){ const old = btn.textContent; btn.textContent = txt; setTimeout(()=>{ btn.textContent = old; }, 1300); }
+function flashBtn(btn, txt){ fxMorph(btn, txt); }
 
 function ksShortKey(code){ return code.length > 34 ? code.slice(0,14) + '…' + code.slice(-8) : code; }
 
@@ -4675,7 +4675,7 @@ function renderGenKeys(){
   list.querySelectorAll('.ks-row').forEach(row => {
     const code = row.dataset.code;
     row.querySelector('[data-action="copy"]').addEventListener('click', async e => {
-      const ok = await copyText(code); flashBtn(e.currentTarget, ok ? 'Copiado!' : 'Falhou');
+      const ok = await copyText(code); flashBtn(e.target.closest('button'), ok ? 'Copiado!' : 'Falhou');
     });
     const del = row.querySelector('[data-action="delete-key"]');
     del.addEventListener('click', () => {
@@ -4736,7 +4736,7 @@ function bindGenKeyForm(){
       const box = document.getElementById('genKeyMade');
       box.hidden = false;
       box.innerHTML = `<div class="ks-made-top"><span>${made.length} key${made.length>1?'s':''} gerada${made.length>1?'s':''} · ${days} dias${tag ? ' · só pro PC ' + pcShown : ' · serve em qualquer PC'}</span><button type="button" class="ks-btn sm" id="genKeyCopyAll">Copiar ${made.length>1?'todas':'key'}</button></div>` + made.map(c => `<code>${ksEsc(c)}</code>`).join('');
-      document.getElementById('genKeyCopyAll').addEventListener('click', async e => { const ok = await copyText(made.join('\n')); flashBtn(e.currentTarget, ok ? 'Copiado!' : 'Falhou'); });
+      document.getElementById('genKeyCopyAll').addEventListener('click', async e => { const ok = await copyText(made.join('\n')); flashBtn(e.target.closest('button'), ok ? 'Copiado!' : 'Falhou'); });
       box.scrollIntoView({ behavior:'smooth', block:'nearest' });
     }catch(err){
       setNote('err', 'Não consegui gerar a key: ' + ((err && (err.name ? err.name + ' — ' : '') + (err.message || err)) || 'erro desconhecido'));
@@ -4758,7 +4758,7 @@ function bindGenKeyForm(){
   });
   document.getElementById('ksBackupBtn').addEventListener('click', async e => {
     const ok = await copyText(safeLocalGetKey('dgeras_master_key') || '');
-    flashBtn(e.currentTarget, ok ? 'Backup copiado!' : 'Falhou');
+    flashBtn(e.target.closest('button'), ok ? 'Backup copiado!' : 'Falhou');
   });
 
   // verificar key
@@ -8348,7 +8348,7 @@ function cphOcBindExtras(isAmd,p,o){
     if(isAmd)e={n,mhz:+q('ocFid').value,mv:+q('ocVid').value};
     else{const vp={};document.querySelectorAll('.ocVP').forEach(sl=>vp[sl.dataset.plane]=+sl.value);
       e={n,pl1:q('ocPl1')?+q('ocPl1').value:Math.round(p.pl1_w||0),pl2:q('ocPl2')?+q('ocPl2').value:Math.round(p.pl2_w||0),tau:q('ocTau')?+q('ocTau').value:Math.round(p.pl1_tau_s||28),vp};}
-    const a=cphProfGet(v).filter(x=>x.n!==n);a.unshift(e);cphProfSet(v,a.slice(0,8));q('ocProfName').value='';refresh();showToast('Perfil salvo');
+    const a=cphProfGet(v).filter(x=>x.n!==n);a.unshift(e);cphProfSet(v,a.slice(0,8));q('ocProfName').value='';refresh();showToast('Perfil salvo');fxMorph(q('ocProfSave'),'Salvo ✓');
   };
 }
 
@@ -11004,7 +11004,7 @@ function sxaBindAdvisor(panel, d){
     const cp = box.querySelector('#sxaCopy'); if(cp) cp.onclick = () => {
       const hw = sxaHw(d.H); if(!hw) return; const ad = sxaAdvise(hw, d.mode.game, focus);
       const txt = `${d.mode.game.title} · ${SXA_FOCUS.find(f => f.k === focus).n}\n` + ad.rows.map(r => `${r.l}: ${r.v}`).join('\n');
-      try{ navigator.clipboard.writeText(txt).then(() => { cp.textContent = 'Copiado ✓'; setTimeout(() => { cp.textContent = 'Copiar configurações'; }, 1600); }); }catch(e){}
+      try{ navigator.clipboard.writeText(txt).then(() => { fxMorph(cp, 'Copiado ✓'); }); }catch(e){}
     };
   };
   paint();
@@ -13461,7 +13461,7 @@ document.addEventListener('mousemove', (e)=>{
   document.addEventListener('click', async (e)=>{
     if(e.target && e.target.id === 'hudCmpCopy'){
       const out = document.getElementById('hudCmpOut');
-      try{ await navigator.clipboard.writeText(out ? out.textContent : ''); if(typeof showToast==='function') showToast('Texto copiado.', 'success'); }
+      try{ await navigator.clipboard.writeText(out ? out.textContent : ''); if(typeof showToast==='function') showToast('Texto copiado.', 'success'); fxMorph(document.getElementById('hudCmpCopy'), 'Copiado ✓'); }
       catch(err){ if(typeof showToast==='function') showToast('Não consegui copiar. Tire um print do painel.', 'error'); }
     }
   });
@@ -14111,6 +14111,7 @@ document.getElementById('saveProfileBtn').addEventListener('click', ()=>{
   renderSavedProfilesSelect();
   document.getElementById('savedProfilesSelect').value = name.trim();
   showToast(`Perfil "${name.trim()}" salvo (${ids.length} ajustes)`);
+  fxMorph(document.getElementById('saveProfileBtn'), 'Salvo ✓');
 });
 
 document.getElementById('savedProfilesSelect').addEventListener('change', (e)=>{
@@ -14466,11 +14467,31 @@ document.getElementById('monitorBtn').onclick = ()=>{
 document.getElementById('copyBtn').onclick = ()=>{
   navigator.clipboard.writeText(document.getElementById('preview').textContent);
   const b = document.getElementById('copyBtn');
-  const old = b.textContent;
-  b.textContent = 'Copiado!';
-  setTimeout(()=> b.textContent = old, 1200);
+  fxMorph(b, 'Copiado ✓');
 };
 
+</script>
+<script>
+/* ===== text morph v1.1.170: "Salvar" vira "Salvo" no mesmo botão ===== */
+window.fxMorph = (btn, text, ms = 1600) => {
+  if (!btn) return;
+  if (btn._orig == null) btn._orig = btn.textContent.trim();
+  clearTimeout(btn._morph);
+  const ease = 'cubic-bezier(.34,1.7,.5,1)';
+  const swap = to => {
+    const from = btn.textContent.trim(), w = btn.offsetWidth;
+    let k = 0; while (k < from.length && from[k] === to[k]) k++;
+    const spans = [...to].map((ch, i) => {
+      const el = document.createElement('span'); el.textContent = ch; el.style.cssText = 'display:inline-block;white-space:pre';
+      if (i >= k) el.animate([{ opacity: 0, translate: '0 .8em', filter: 'blur(4px)' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }], { duration: 380, delay: (i - k) * 35, easing: ease, fill: 'backwards' });
+      return el;
+    });
+    const wrap = document.createElement('span'); wrap.style.whiteSpace = 'nowrap'; wrap.append(...spans); btn.replaceChildren(wrap);
+    const nw = btn.offsetWidth; if (w && nw !== w) btn.animate({ width: [w + 'px', nw + 'px'] }, { duration: 380, easing: ease });
+  };
+  swap(text);
+  btn._morph = setTimeout(() => { swap(btn._orig); btn._orig = null; }, ms);
+};
 </script>
 <script>
 /* ===== animações v1.1.169 ===== */
@@ -14567,7 +14588,7 @@ document.getElementById('copyBtn').onclick = ()=>{
   } catch (_) {}
 
   // 7. menu que nasce do botão
-  const items = ['exportConfigBtn', 'importConfigBtn', 'saveProfileBtn', 'deleteProfileBtn'].map(id => document.getElementById(id)).filter(Boolean);
+  const items = ['exportConfigBtn', 'importConfigBtn', 'deleteProfileBtn'].map(id => document.getElementById(id)).filter(Boolean);
   if (items.length) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'preset-btn', textContent: '⋯', title: 'Mais opções' });
     const menu = Object.assign(document.createElement('div'), { className: 'fx-menu' });
