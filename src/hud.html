@@ -98,7 +98,7 @@ SOFTWARE.
     var T = window.__TAURI__;
     function $(id){ return document.getElementById(id); }
     function inv(c,a){ return T && T.core ? T.core.invoke(c,a) : Promise.reject('sem Tauri'); }
-    function pct(n){ return Math.round(n) + '<span class="u">%</span>'; }
+    function pct(n){ return n == null ? '' : Math.round(n) + '<span class="u">%</span>'; }
     function setTemp(el,v){
       if(v == null){ el.hidden = true; return; }
       el.hidden = false; el.textContent = Math.round(v) + '°';
@@ -112,10 +112,9 @@ SOFTWARE.
     }
     align(); window.addEventListener('storage', align); setInterval(align, 2000);
 
-    // estilo (pílula ou painel) e, a cada 1,5 s, segue o monitor do jogo e volta para o topo
+    // estilo (pílula ou painel)
     var last = null, vramMb = null;
     function ls(k, d){ try{ return localStorage.getItem(k) || d; }catch(e){ return d; } }
-    // nesta versão o overlay passa uma vez para o visual igual ao do Reset
     try{ if(!localStorage.getItem('fx_hud_box_1')){ localStorage.setItem('fx_hud_style','box'); localStorage.setItem('fx_hud_box_1','1'); } }catch(e){}
     function keep(){
       var st = ls('fx_hud_style', 'pill');
@@ -124,9 +123,7 @@ SOFTWARE.
       inv('hud_keep', { pos: ls('fx_hud_pos', 'top-center'), style: st }).catch(function(){});
     }
     keep(); window.addEventListener('storage', keep); setInterval(keep, 300);
-    function text(ids){ return ids.map(function(i){ var e = $(i); return e.hidden ? '' : e.textContent; }).filter(function(t){ return t && t !== '–'; }).join('  ') || '–'; }
     function val(id, v, unit){ $(id).innerHTML = v == null ? '' : Math.round(v) + '<small>' + unit + '</small>'; }
-    function shown(id){ var n = parseFloat($(id).textContent.replace(',', '.')); return isNaN(n) ? null : n; }
     function drawBox(){
       var S = sens || {};
       function join(a){ return a.filter(Boolean).join('  ') || '–'; }
@@ -164,7 +161,7 @@ SOFTWARE.
       $('pLow').textContent = last ? (last.low1 ? '1% low ' + last.low1 : '1% low —') : 'aguardando jogo';
       $('pGame').textContent = last ? last.app : '';
       var off = []; try{ off = JSON.parse(ls('fx_hud_off', '["low","graph","game"]')); }catch(e){}
-      [['fps',$('rFps')],['low',$('pLow')],['graph',$('pGraph')],['gpu',$('rGpu')],['vram',$('pVramRow')],['cpu',$('rCpu')],['ram',$('rRam')],['game',$('pGame')]]
+      [['fps',$('rFps')],['low',$('pLow')],['graph',$('pGraph')],['gpu',$('rGpu')],['vram','$('pVramRow')],['cpu','$('rCpu')],['ram','$('rRam')],['game','$('pGame')]]
         .forEach(function(x){ if(off.indexOf(x[0]) >= 0) x[1].style.display = 'none'; else x[1].style.display = ''; });
       var g = $('pGraph').getContext('2d'), ft = (last && last.ft) || [];
       g.clearRect(0,0,230,28); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0,27,230,1);
@@ -176,70 +173,9 @@ SOFTWARE.
     }
     setInterval(drawPanel, 500);
 
-    var gpuUtilFromSmi = null, cpuUtil = null, cpuHist = [], cpuClassic = null;
-    // registro silencioso de 5 minutos (1 linha por segundo) com TODAS as fontes, para conferir erros depois
-    var logBuf = [], logTicks = 0, lastFpsApp = '', lastFpsRaw = null, gpuEma = null;
-    var sens = null; // leitura do LibreHardwareMonitor (null se indisponível)
-    // a pílula usa só os sensores e o medidor do próprio CLEAN (nunca lê o Afterburner nem o RTSS)
-    var ownMode = true;
-    function has(k){ return sens && sens[k] != null; }
-    function statsTick(){
-      inv('get_system_stats',{includeGpu:true}).then(function(s){
-        var cv, cs, g, gs;
-        // CPU e GPU pelos mesmos contadores do Gerenciador de Tarefas do Windows (a referência de qualquer usuário)
-        if(has('cpu_load')){ cv = sens.cpu_load; cs = 'Sensores'; }
-        else if(cpuUtil != null){ cv = cpuUtil; cs = 'Windows (Gerenciador de Tarefas)'; }
-        else if(s.cpu_percent != null){ cv = s.cpu_percent; cs = 'Windows'; }
-        else { cv = cpuClassic; cs = 'Windows (tempo de uso)'; }
-        // GPU: contador do Windows (o mesmo do Gerenciador de Tarefas); sensores de reserva
-        if(has('gpu_load')){ g = sens.gpu_load; gs = 'Sensores'; }
-        else if(gpuUtilFromSmi != null){ g = gpuUtilFromSmi; gs = 'nvidia-smi'; }
-        else { g = s.gpu_percent; gs = 'Windows (Gerenciador de Tarefas)'; }
-        // média de ~2 s: uma leitura solta oscila demais e discorda de qualquer outra leitura solta de outro programa
-        $('cpuV').innerHTML = pct(cv);
-        $('ramV').innerHTML = (s.ram_used_gb != null ? s.ram_used_gb.toFixed(1).replace('.',',') : '–') + '<span class="u">GB</span>';
-        $('gpuV').innerHTML = g != null ? pct(g) : '–';
-        try{ localStorage.setItem('fx_hud_shown', JSON.stringify({ cpu: cv, cs: cs, gpu: g, gs: gs, t: Date.now() })); }catch(e){}
-        try{
-          logBuf.push({
-            t: Date.now(), cpu: cv, cs: cs, gpu: g, gs: gs,
-            cpuUtil: cpuUtil, cpuPct: s.cpu_percent, cpuLhm: has('cpu_load') ? sens.cpu_load : null,
-            gpuPdh: s.gpu_percent, gpuLhm: has('gpu_load') ? sens.gpu_load : null,
-            ram: s.ram_used_gb, fps: fpsShown, fpsApp: lastFpsApp, fpsRaw: lastFpsRaw, fpsDrv: has('fps') ? sens.fps : null
-          });
-          if(logBuf.length > 300) logBuf.shift();
-          if(++logTicks % 5 === 0) localStorage.setItem('fx_hud_log', JSON.stringify(logBuf));
-        }catch(e){}
-      }).catch(function(){});
-    }
-    // uso da CPU igual ao do Gerenciador de Tarefas (Processor Utility)
-    var liveOk = false, liveBusy = false;
-    function cpuTick(){
-      if(liveBusy) return; liveBusy = true;
-      var go = liveOk ? Promise.resolve() : inv('cpu_live_start').then(function(){ liveOk = true; });
-      go.then(function(){ return inv('cpu_live_sample'); })
-        .then(function(r){
-          if(r && r.util != null){ cpuHist.push(r.util); if(cpuHist.length > 3) cpuHist.shift(); cpuUtil = r.util; }
-          else { cpuUtil = null; cpuHist = []; }
-        })
-        .catch(function(){ liveOk = false; cpuUtil = null; cpuHist = []; })
-        .then(function(){ liveBusy = false; });
-    }
-    // temperatura real do núcleo e potência (Intel); sem driver, some em vez de mostrar errado
-    var sensBusy = false;
-    function sensTick(){
-      if(sensBusy) return; sensBusy = true;
-      inv('hud_cpu_sample').then(function(r){
-        var t = has('cpu_temp') ? sens.cpu_temp : (r && r.temp_c != null ? r.temp_c : null);
-        var pw = has('cpu_power') ? sens.cpu_power : (r && r.power_w != null ? r.power_w : null);
-        setTemp($('cpuT'), t);
-        var w = $('cpuW');
-        if(pw != null){ w.hidden = false; w.innerHTML = Math.round(pw) + '<span class="u">W</span>'; } else { w.hidden = true; }
-      }).catch(function(){ setTemp($('cpuT'), null); $('cpuW').hidden = true; })
-        .then(function(){ sensBusy = false; });
-    }
-    // FPS real (PresentMon)
-    var fpsOn = false;
+    var sens = null;
+    // FPS real (PresentMon ETW)
+    var fpsOn = false, fpsShown = null, fpsSmooth = null, fpsLastGood = 0, lastFpsApp = '', lastFpsRaw = null;
     function fpsStart(){
       inv('hud_fps_start').then(function(){
         fpsOn = true; try{ localStorage.removeItem('fx_hud_fps_err'); }catch(e){}
@@ -247,21 +183,14 @@ SOFTWARE.
         fpsOn = false; try{ localStorage.setItem('fx_hud_fps_err', String(e)); }catch(x){}
       });
     }
-    var fpsShown = null, fpsSmooth = null, fpsLastGood = 0;
     function fpsTick(){
-      // 1º: medidor frame a frame do CLEAN (conta os quadros do jogo como o contador do próprio jogo);
-      // 2º (reserva): FPS que o driver da AMD mede em tela cheia
-      var adl = null; // o FPS do driver da AMD não serve como FPS do jogo (variava de 30 a 87 com o jogo a 78-118): não é usado
       var pm = fpsOn ? inv('hud_fps',{ own: true }).catch(function(){ return null; }) : Promise.resolve(null);
       pm.then(function(r){
         var now = Date.now(), app = '';
         lastFpsRaw = (r && r.fps != null) ? r.fps : null;
         last = (r && r.fps != null) ? r : null;
-        // FPS: média móvel de ~1,5 s sobre o valor do medidor (o FPS do jogo varia de segundo em segundo)
         if(r && r.fps != null){ fpsLastGood = now; fpsSmooth = r.fps; app = r.app || 'PresentMon'; }
-        else if(adl != null){ fpsLastGood = now; fpsSmooth = adl; app = 'driver AMD'; }
         else if(now - fpsLastGood > 4000){ fpsSmooth = null; }
-        // leituras que falham por instantes não derrubam o número: ele só vira "–" depois de 4 s sem quadros
         lastFpsApp = app || lastFpsApp;
         var v = fpsSmooth == null ? null : Math.round(fpsSmooth);
         if(v !== fpsShown){ fpsShown = v; $('fpsV').textContent = v == null ? '–' : v; }
@@ -271,46 +200,125 @@ SOFTWARE.
         }catch(e){}
       });
     }
-    var smiBusy = false;
-    function gpuTick(){
-      if(smiBusy) return; smiBusy = true;
+    fpsStart();
+    setInterval(fpsTick, 1000);
+    setInterval(function(){ if(!fpsOn) fpsStart(); }, 4000);
+
+    // ===== UMA ÚNICA FONTE POR MÉTRICA =====
+    // CPU %  → cpu_live_sample (Processor Utility = Task Manager)
+    // GPU %  → get_system_stats (PDH GPU 3D = Task Manager)
+    // RAM    → get_system_stats
+    // Temps/Power/Clocks/VRAM → hud_sensors (LibreHardwareMonitor)
+    // FPS    → PresentMon ETW (hud_fps)
+
+    var cpuLiveOk = false, cpuLiveBusy = false;
+    var sysStatsBusy = false;
+    var sensBusy = false;
+    var gpuSmiBusy = false;
+
+    // 1) CPU live (Processor Utility) — mesma fonte do Gerenciador de Tarefas
+    function cpuLiveTick(){
+      if(cpuLiveBusy) return; cpuLiveBusy = true;
+      var go = cpuLiveOk ? Promise.resolve() : inv('cpu_live_start').then(function(){ cpuLiveOk = true; });
+      go.then(function(){ return inv('cpu_live_sample'); })
+        .then(function(r){
+          if(r && r.util != null){
+            $('cpuV').innerHTML = pct(r.util);
+            // temp/power do driver Intel (se disponível)
+            setTemp($('cpuT'), r.temp_c);
+            var w = $('cpuW');
+            if(r.temp_c != null || r.power_w != null){ /* driver data */ }
+          }
+        })
+        .catch(function(){ cpuLiveOk = false; })
+        .then(function(){ cpuLiveBusy = false; });
+    }
+
+    // 2) System stats (GPU %, RAM, disk) via PDH — mesma fonte do Task Manager
+    function sysStatsTick(){
+      if(sysStatsBusy) return; sysStatsBusy = true;
+      inv('get_system_stats',{includeGpu:true})
+        .then(function(s){
+          // GPU % — PDH GPU 3D (Task Manager)
+          if(s.gpu_percent != null){
+            $('gpuV').innerHTML = pct(s.gpu_percent);
+          }
+          // RAM
+          if(s.ram_used_gb != null){
+            $('ramV').innerHTML = s.ram_used_gb.toFixed(1).replace('.',',') + '<span class="u">GB</span>';
+          }
+        })
+        .catch(function(){})
+        .then(function(){ sysStatsBusy = false; });
+    }
+
+    // 3) Sensores (LibreHardwareMonitor) — temps, power, clocks, VRAM
+    function sensTick(){
+      if(sensBusy) return; sensBusy = true;
+      inv('hud_sensors').then(function(r){
+        if(!r) return;
+        sens = r;
+        // CPU temp/power
+        setTemp($('cpuT'), r.cpu_temp);
+        var w = $('cpuW');
+        if(r.cpu_power != null){ w.hidden = false; w.innerHTML = Math.round(r.cpu_power) + '<span class="u">W</span>'; } else { w.hidden = true; }
+        // GPU temp/power/clock/vram
+        setTemp($('gpuT'), r.gpu_temp);
+        var gw = $('gpuW');
+        if(r.gpu_power != null){ gw.hidden = false; gw.innerHTML = Math.round(r.gpu_power) + '<span class="u">W</span>'; } else { gw.hidden = true; }
+      }).catch(function(){})
+        .then(function(){ sensBusy = false; });
+    }
+
+    // 4) nvidia-smi fallback para GPU temp/power/util/vram (se sensores falharem)
+    function gpuSmiTick(){
+      if(gpuSmiBusy) return; gpuSmiBusy = true;
       inv('gpu_telemetry').then(function(r){
         vramMb = r && r.vram_mb != null ? r.vram_mb : null;
-        if(has('gpu_temp') || has('gpu_power')){
-          var gt = has('gpu_temp') ? sens.gpu_temp : null;
-          var gw = has('gpu_power') ? sens.gpu_power : null;
-          setTemp($('gpuT'), gt);
-          var sw = $('gpuW');
-          if(gw != null){ sw.hidden = false; sw.innerHTML = Math.round(gw) + '<span class="u">W</span>'; } else { sw.hidden = true; }
-        } else if(r){
+        if(r && !sens){ // só usa nvidia-smi se sensores não deram dados
           setTemp($('gpuT'), r.temp_c);
           var w = $('gpuW');
           if(r.power_w != null){ w.hidden = false; w.innerHTML = Math.round(r.power_w) + '<span class="u">W</span>'; } else { w.hidden = true; }
-          gpuUtilFromSmi = r.util;
-        } else { setTemp($('gpuT'), null); $('gpuW').hidden = true; }
-      }).catch(function(){}).then(function(){ smiBusy = false; });
+        }
+      }).catch(function(){}).then(function(){ gpuSmiBusy = false; });
     }
-    var sensStarted = false, sensNull = 0;
-    function sensPoll(){
-      if(!sensStarted){ inv('hud_sensors_start').then(function(){ sensStarted = true; }).catch(function(){}); }
-      inv('hud_sensors').then(function(r){
-        sens = r || null;
-        sensNull = sens ? 0 : sensNull + 1;
-        // sem dados por ~6 s: tenta subir o leitor de novo (se já estiver rodando, o comando só confirma)
-        if(sensNull >= 6 && sensNull % 6 === 0){ inv('hud_sensors_start').catch(function(){}); }
-      }).catch(function(){ sens = null; });
-    }
-    try{ localStorage.removeItem('fx_hud_ab'); }catch(e){}
-    sensPoll();
-    statsTick(); cpuTick(); sensTick(); gpuTick(); fpsStart();
-    setInterval(sensPoll, 1000);
-    setInterval(function(){ if(!sensStarted) sensPoll(); }, 15000);
-    setInterval(statsTick, 1000);
-    setInterval(cpuTick, 1000);
+
+    // Inicialização
+    inv('cpu_live_start').catch(function(){});
+    inv('hud_sensors_start').catch(function(){});
+    cpuLiveTick();
+    sysStatsTick();
+    sensTick();
+    gpuSmiTick();
+    setInterval(cpuLiveTick, 1000);
+    setInterval(sysStatsTick, 1000);
     setInterval(sensTick, 1000);
-    setInterval(gpuTick, 2000);
-    setInterval(fpsTick, 1000);
-    setInterval(function(){ if(!fpsOn) fpsStart(); }, 4000);
+    setInterval(gpuSmiTick, 2000);
+
+    // Log silencioso para diagnóstico (1 linha/s, últimos 5 min)
+    var logBuf = [], logTicks = 0;
+    function logTick(){
+      var shown = null; try{ shown = JSON.parse(localStorage.getItem('fx_hud_shown') || 'null'); }catch(x){}
+      var entry = {
+        t: Date.now(),
+        cpu: shown ? shown.cpu : null,
+        cs: shown ? shown.cs : '',
+        gpu: shown ? shown.gpu : null,
+        gs: shown ? shown.gs : '',
+        ram: parseFloat($('ramV').textContent.replace(',', '.').replace('GB','')) || null,
+        fps: fpsShown,
+        fpsApp: lastFpsApp,
+        fpsRaw: lastFpsRaw,
+        sens: sens ? { cpu_temp: sens.cpu_temp, cpu_load: sens.cpu_load, cpu_clock: sens.cpu_clock, cpu_power: sens.cpu_power,
+                        gpu_temp: sens.gpu_temp, gpu_load: sens.gpu_load, gpu_clock: sens.gpu_clock, gpu_power: sens.gpu_power, gpu_mem_mb: sens.gpu_mem_mb } : null
+      };
+      logBuf.push(entry);
+      if(logBuf.length > 300) logBuf.shift();
+      if(++logTicks % 5 === 0){
+        try{ localStorage.setItem('fx_hud_log', JSON.stringify(logBuf)); }catch(e){}
+      }
+    }
+    setInterval(logTick, 1000);
   })();
 </script>
 </body>
